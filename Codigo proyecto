@@ -113,6 +113,19 @@ public:
         : Criatura(nombre, "Goblin", vidaInicial, vidaMax) {}
 };
 
+class Chispitas : public Criatura {
+public:
+    Chispitas() 
+        : Criatura("El temible chispitas", "Chispitas", 200, 150) {}
+
+    Chispitas(string nombre) 
+        : Criatura(nombre, "Chispitas", 200, 150) {}
+
+// Sobrecargado
+    Chispitas(string nombre, int vidaInicial, int vidaMax) 
+        : Criatura(nombre, "Chispitas", vidaInicial, vidaMax) {}
+};
+
 class Enano : public Criatura {
 public:
     // 1. Constructor por defecto
