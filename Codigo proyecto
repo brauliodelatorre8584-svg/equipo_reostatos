@@ -10,7 +10,11 @@ void crearCriatura() {
         void atacar() {
             std::cout << nombre << " ataca causando " << ataque << " puntos de daño.\n";
         }
-
+void atacar(int danoExtra) {
+            int danoTotal = ataque + danoExtra;
+            std::cout << nombre << " realiza un ataque especial causando " << danoTotal 
+                      << " puntos de daño (" << ataque << " base + " << danoExtra << " extra).\n";
+        }
         void recibirDano(int cantidad) {
             vida -= cantidad;
             if (vida < 0) vida = 0;
