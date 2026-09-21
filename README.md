@@ -1,2 +1,2 @@
 # equipo_reostatos
-proyecto integrador de poo
+proyecto integrador
