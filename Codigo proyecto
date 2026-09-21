@@ -1,2 +1,39 @@
-# equipo_reostatos
-proyecto integrador
+#include <iostream>
+#include <string>
+
+void crearCriatura() {
+    // Definimos la estructura de la criatura con sus atributos y acciones
+    struct Criatura {
+        std::string nombre = "Goblin";
+        int vida = 100;
+        int ataque = 15;
+
+        // Función/Método para atacar
+        void atacar() {
+            std::cout << nombre << " ataca causando " << ataque << " puntos de daño.\n";
+        }
+
+        // Función/Método para recibir daño
+        void recibirDano(int cantidad) {
+            vida -= cantidad;
+            if (vida < 0) vida = 0;
+            std::cout << nombre << " recibio " << cantidad << " de daño. Vida restante: " << vida << "\n";
+        }
+    };
+
+    // Creamos la variable 'criatura'
+    Criatura criatura;
+
+    // Probamos sus funciones predeterminadas
+    std::cout << "--- Criatura Creada ---" << std::endl;
+    std::cout << "Nombre: " << criatura.nombre << " | Vida: " << criatura.vida << std::endl;
+    
+    criatura.atacar();
+    criatura.recibirDano(30);
+}
+
+int main() {
+    // Llamada a la función
+    crearCriatura();
+    return 0;
+}
