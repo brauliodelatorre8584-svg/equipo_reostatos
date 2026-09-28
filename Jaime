@@ -1,1 +1,113 @@
+### 1. Elementos Privados (`private`)
 
+Son las variables de la clase `Criatura` protegidas bajo encapsulamiento. Ninguna función externa ni clase derivada puede acceder a ellas directamente.
+
+```cpp
+private:
+    string nombre;
+    string tipo;
+    int vida;
+    int vidaMaxima;
+
+```
+
+---
+
+### 2. Elementos Públicos (`public`)
+
+Representan la interfaz de la clase. Todo lo declarado debajo del bloque `public:` en `Criatura` y en las clases hijas (`Goblin`, `Dragon`, etc.) se puede ejecutar desde fuera del objeto (como en el bloque `main`).
+
+---
+
+### 3. Constructores (Por Defecto y Sobrecargados con Parámetros)
+
+Se ejecutan automáticamente al crear un objeto. La **sobrecarga de constructores** permite instanciar objetos con diferentes datos de entrada.
+
+* **Constructores por defecto (sin parámetros):**
+```cpp
+// En la clase base Criatura:
+Criatura() : nombre("Anonimo"), tipo("Desconocido"), vida(100), vidaMaxima(100) {}
+
+// En clases derivadas (ejemplo Goblin):
+Goblin() : Criatura("Goblin Escurridizo", "Goblin", 50, 50) {}
+
+```
+
+
+* **Constructores sobrecargados (con parámetros):**
+```cpp
+// En Criatura (recibe 4 parámetros):
+Criatura(string nombre, string tipo, int vidaInicial, int vidaMax) 
+    : nombre(nombre), tipo(tipo), vidaMaxima(vidaMax) {
+    setVida(vidaInicial);
+}
+
+// En Goblin (sobrecarga con 1 parámetro):
+Goblin(string nombre) 
+    : Criatura(nombre, "Goblin", 50, 50) {}
+
+// En Goblin (sobrecarga con 3 parámetros):
+Goblin(string nombre, int vidaInicial, int vidaMax) 
+    : Criatura(nombre, "Goblin", vidaInicial, vidaMax) {}
+
+```
+
+
+
+---
+
+### 4. Destructores
+
+**Este código no incluye destructores explícitos.** Cuando no defines uno, el compilador de C++ genera un destructor por defecto automáticamente en segundo plano. Si quisieras declararlo manualmente para liberar memoria o ejecutar una acción al eliminar la criatura, se escribiría anteponiendo la virgulilla `~`:
+
+```cpp
+~Criatura() {
+    // Destructor explícito (opcional en este código)
+}
+
+```
+
+---
+
+### 5. Métodos y Sobrecarga por Parámetros
+
+Los métodos son las acciones o funciones de la clase.
+
+* **Métodos de lectura y modificación (Getters y Setters):**
+```cpp
+void setVida(int v)                      // Setter (modifica de forma segura)
+int getVida() const                      // Getter
+int getVidaMaxima() const                // Getter
+string getNombre() const                 // Getter
+string getTipo() const                   // Getter
+
+```
+
+
+* **Métodos sobrecargados por parámetros:** Tienen exactamente el mismo nombre dentro de la misma clase, pero cambian en la cantidad o tipo de variables que reciben.
+```cpp
+// Sobrecarga de recibirDanio:
+void recibirDanio(int puntos)                                          // Versión con 1 entero
+void recibirDanio(int puntos, const string& tipoDanio)                 // Versión con 1 entero y 1 texto
+
+// Sobrecarga de mostrar:
+void mostrar() const                                                   // Versión sin parámetros
+void mostrar(string titulo) const                                      // Versión con 1 texto
+void mostrar(bool detallado) const                                     // Versión con 1 booleano
+
+// Sobrecarga de atacar:
+void atacar(Criatura& objetivo)                                        // Versión básica (1 parámetro)
+void atacar(Criatura& objetivo, int potencia, const string& tipoDanio) // Versión elemental (3 parámetros)
+
+// Sobrecarga de curar:
+void curar()                                                           // Curación completa (0 parámetros)
+void curar(int puntos)                                                 // Curación parcial (1 parámetro)
+
+```
+
+
+* **Métodos estándar (sin sobrecarga):**
+```cpp
+void descansar(int turnos) // Método simple que solo tiene una versión de uso
+
+```
