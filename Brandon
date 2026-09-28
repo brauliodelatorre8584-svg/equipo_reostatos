@@ -9,7 +9,7 @@ void atacar(Criatura& objetivo) {
 
 void atacar(Criatura& objetivo, int potencia, const string& tipoDano) {
     countAtaques++; 
-    cout << nombre << " usa un ATAQUE ELEMENTAL contra " << objetivo.getNombre() << ":\n  ";
+    cout << nombre << " usa un ATAQUE contra " << objetivo.getNombre() << ":\n  ";
     objetivo.recibirDanio(potencia, tipoDanio);
 }
 
