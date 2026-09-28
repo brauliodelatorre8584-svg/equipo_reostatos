@@ -1,1 +1,18 @@
+static int countAtaque;
+static int cuantosAtaques() { return countAtaque; } se
 
+void atacar(Criatura& objetivo) {
+    countAtaques++;
+    cout << nombre << " ataca a " << objetivo.getNombre() << ":\n  ";
+    objetivo.recibirDano(10);
+}
+
+void atacar(Criatura& objetivo, int potencia, const string& tipoDano) {
+    countAtaques++; 
+    cout << nombre << " usa un ATAQUE ELEMENTAL contra " << objetivo.getNombre() << ":\n  ";
+    objetivo.recibirDanio(potencia, tipoDanio);
+}
+
+int Criatura::contadorAtaques = 0; // se define una vez, fuera de la clase
+
+cout << Criatura::cuantosAtaques(); // se llama con Clase::metodo()
