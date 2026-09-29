@@ -1,113 +1,216 @@
-### 1. Elementos Privados (`private`)
+#include <iostream>
+#include <string>
 
-Son las variables de la clase `Criatura` protegidas bajo encapsulamiento. Ninguna función externa ni clase derivada puede acceder a ellas directamente.
+using namespace std;
 
-```cpp
+class Criatura {
 private:
     string nombre;
     string tipo;
     int vida;
     int vidaMaxima;
 
-```
+public:
+    // 1. Constructores de la clase Criatura:
+    // a) Constructor vacío (valores por defecto)
+    Criatura() 
+        : nombre("Anonimo"), tipo("Desconocido"), vida(100), vidaMaxima(100) {}
 
----
+    // b) Constructor con todos los datos
+    Criatura(string nombre, string tipo, int vidaInicial, int vidaMax) 
+        : nombre(nombre), tipo(tipo), vidaMaxima(vidaMax) {
+        setVida(vidaInicial);
+    }
 
-### 2. Elementos Públicos (`public`)
+    void setVida(int v) {
+        if (v < 0) v = 0;
+        if (v > vidaMaxima) v = vidaMaxima;
+        vida = v;
+    }
 
-Representan la interfaz de la clase. Todo lo declarado debajo del bloque `public:` en `Criatura` y en las clases hijas (`Goblin`, `Dragon`, etc.) se puede ejecutar desde fuera del objeto (como en el bloque `main`).
+    int getVida() const { return vida; }
+    int getVidaMaxima() const { return vidaMaxima; }
+    string getNombre() const { return nombre; }
+    string getTipo() const { return tipo; }
 
----
+    void recibirDanio(int puntos) {
+        setVida(vida - puntos);
+        cout << nombre << " recibe " << puntos << " de daño.\n";
+    }
 
-### 3. Constructores (Por Defecto y Sobrecargados con Parámetros)
+    void recibirDanio(int puntos, const string& tipoDanio) {
+        setVida(vida - puntos);
+        cout << nombre << " recibe " << puntos << " de daño por [" << tipoDanio << "]!\n";
+    }
 
-Se ejecutan automáticamente al crear un objeto. La **sobrecarga de constructores** permite instanciar objetos con diferentes datos de entrada.
+    // Métodos mostrar sobrecargados
+    void mostrar() const {
+        cout << "[" << tipo << "] " << nombre << " -> Vida: " << vida << "/" << vidaMaxima << "\n";
+    }
 
-* **Constructores por defecto (sin parámetros):**
-```cpp
-// En la clase base Criatura:
-Criatura() : nombre("Anonimo"), tipo("Desconocido"), vida(100), vidaMaxima(100) {}
+    void mostrar(string titulo) const {
+        cout << "--- " << titulo << " ---\n";
+        cout << "[" << tipo << "] " << nombre << " | HP: " << vida << "/" << vidaMaxima << "\n";
+    }
 
-// En clases derivadas (ejemplo Goblin):
-Goblin() : Criatura("Goblin Escurridizo", "Goblin", 50, 50) {}
+    void mostrar(bool detallado) const {
+        if (detallado) {
+            cout << "====================================\n";
+            cout << " FICHA DE CRIATURA\n";
+            cout << " Nombre:      " << nombre << "\n";
+            cout << " Tipo:        " << tipo << "\n";
+            cout << " Vida actual: " << vida << " HP\n";
+            cout << " Vida maxima: " << vidaMaxima << " HP\n";
+            cout << " Estado:      " << (vida > 0 ? "Vivo y peleando" : "Derrotado") << "\n";
+            cout << "====================================\n";
+        } else {
+            mostrar();
+        }
+    }
 
-```
+    // Métodos atacar
+    void atacar(Criatura& objetivo) {
+        cout << nombre << " ataca a " << objetivo.getNombre() << ":\n  ";
+        objetivo.recibirDanio(10);
+    }
+
+    void atacar(Criatura& objetivo, int potencia, const string& tipoDanio) {
+        cout << nombre << " usa un ATAQUE ELEMENTAL contra " << objetivo.getNombre() << ":\n  ";
+        objetivo.recibirDanio(potencia, tipoDanio);
+    }
+
+    // 2. Método curar() sobrecargado:
+    // a) Sin parámetros: Cura al 100%
+    void curar() {
+        vida = vidaMaxima;
+        cout << nombre << " se curó completamente al 100% (" << vidaMaxima << " HP).\n";
+    }
+
+    // b) Con parámetro int: Cura una cantidad especifica de HP
+    void curar(int puntos) {
+        setVida(vida + puntos);
+        cout << nombre << " se cura " << puntos << " HP.\n";
+    }
+
+    void descansar(int turnos) {
+        int recuperado = turnos * 20;
+        setVida(vida + recuperado);
+        cout << nombre << " descansa durante " << turnos << " turnos y recupera " << recuperado << " HP.\n";
+    }
+};
 
 
-* **Constructores sobrecargados (con parámetros):**
-```cpp
-// En Criatura (recibe 4 parámetros):
-Criatura(string nombre, string tipo, int vidaInicial, int vidaMax) 
-    : nombre(nombre), tipo(tipo), vidaMaxima(vidaMax) {
-    setVida(vidaInicial);
+// CLASES DERIVADAS CON CONSTRUCTORES SOBRECARGADOS
+
+class Goblin : public Criatura {
+public:
+    Goblin() 
+        : Criatura("Goblin Escurridizo", "Goblin", 50, 50) {}
+
+    Goblin(string nombre) 
+        : Criatura(nombre, "Goblin", 50, 50) {}
+
+    Goblin(string nombre, int vidaInicial, int vidaMax) 
+        : Criatura(nombre, "Goblin", vidaInicial, vidaMax) {}
+};
+
+class Chispitas : public Criatura {
+public:
+    Chispitas() 
+        : Criatura("El temible chispitas", "Chispitas", 150, 150) {}
+
+    Chispitas(string nombre) 
+        : Criatura(nombre, "Chispitas", 150, 150) {}
+
+    Chispitas(string nombre, int vidaInicial, int vidaMax) 
+        : Criatura(nombre, "Chispitas", vidaInicial, vidaMax) {}
+};
+
+class Enano : public Criatura {
+public:
+    Enano() 
+        : Criatura("Gimli el Enano", "Enano", 150, 150) {}
+
+    Enano(string nombre) 
+        : Criatura(nombre, "Enano", 150, 150) {}
+
+    Enano(string nombre, int vidaInicial, int vidaMax) 
+        : Criatura(nombre, "Enano", vidaInicial, vidaMax) {}
+};
+
+class PersonaNormal : public Criatura {
+public:
+    PersonaNormal() 
+        : Criatura("Aldeano Juan", "Humano", 80, 80) {}
+
+    PersonaNormal(string nombre) 
+        : Criatura(nombre, "Humano", 80, 80) {}
+
+    PersonaNormal(string nombre, int vidaInicial, int vidaMax) 
+        : Criatura(nombre, "Humano", vidaInicial, vidaMax) {}
+};
+
+class Elfo : public Criatura {
+public:
+    Elfo() 
+        : Criatura("Legolas el Elfo", "Elfo", 120, 120) {}
+
+    Elfo(string nombre) 
+        : Criatura(nombre, "Elfo", 120, 120) {}
+
+    Elfo(string nombre, int vidaInicial, int vidaMax) 
+        : Criatura(nombre, "Elfo", vidaInicial, vidaMax) {}
+};
+
+class Dragon : public Criatura {
+public:
+    Dragon() 
+        : Criatura("Smaug", "Dragón", 300, 300) {}
+
+    Dragon(string nombre) 
+        : Criatura(nombre, "Dragón", 300, 300) {}
+
+    Dragon(string nombre, int vidaInicial, int vidaMax) 
+        : Criatura(nombre, "Dragón", vidaInicial, vidaMax) {}
+};
+
+
+// 3. PROGRAMA PRINCIPAL PRUEBA DE CONSTRUCTORES Y CURACIÓN
+
+int main() {
+    cout << "=== 1. CREACIÓN DE CRIATURAS CON AMBOS CONSTRUCTORES ===\n\n";
+    
+    // Instancia usando el constructor VACÍO / POR DEFECTO
+    Criatura criaturaDefecto; 
+
+    // Instancia usando el constructor CON TODOS LOS DATOS
+    Criatura dragonCustom("Balerion", "Dragón Antiguo", 80, 200); 
+
+    criaturaDefecto.mostrar();
+    dragonCustom.mostrar();
+
+    cout << "\n=== 2. PRUEBA DE DAÑO Y MÉTODOS DE CURACIÓN SOBRECARGADOS ===\n\n";
+
+    // Les aplicamos daño previo para poder probar la curación
+    cout << "-- Simulando combate --\n";
+    criaturaDefecto.recibirDanio(50);
+    dragonCustom.recibirDanio(70);
+
+    cout << "\nEstado actual tras recibir daño:\n";
+    criaturaDefecto.mostrar();
+    dragonCustom.mostrar();
+
+    cout << "\n-- Probando curación --\n";
+    
+    // Prueba de curar(int cantidad) -> Curación parcial
+    cout << "1. Usando curar(int cantidad):\n";
+    criaturaDefecto.curar(20);
+    criaturaDefecto.mostrar();
+
+    cout << "\n2. Usando curar() sin parámetros (Curación Total):\n";
+    // Prueba de curar() -> Curación completa al 100%
+    dragonCustom.curar();
+    dragonCustom.mostrar();
+
+    return 0;
 }
-
-// En Goblin (sobrecarga con 1 parámetro):
-Goblin(string nombre) 
-    : Criatura(nombre, "Goblin", 50, 50) {}
-
-// En Goblin (sobrecarga con 3 parámetros):
-Goblin(string nombre, int vidaInicial, int vidaMax) 
-    : Criatura(nombre, "Goblin", vidaInicial, vidaMax) {}
-
-```
-
-
-
----
-
-### 4. Destructores
-
-**Este código no incluye destructores explícitos.** Cuando no defines uno, el compilador de C++ genera un destructor por defecto automáticamente en segundo plano. Si quisieras declararlo manualmente para liberar memoria o ejecutar una acción al eliminar la criatura, se escribiría anteponiendo la virgulilla `~`:
-
-```cpp
-~Criatura() {
-    // Destructor explícito (opcional en este código)
-}
-
-```
-
----
-
-### 5. Métodos y Sobrecarga por Parámetros
-
-Los métodos son las acciones o funciones de la clase.
-
-* **Métodos de lectura y modificación (Getters y Setters):**
-```cpp
-void setVida(int v)                      // Setter (modifica de forma segura)
-int getVida() const                      // Getter
-int getVidaMaxima() const                // Getter
-string getNombre() const                 // Getter
-string getTipo() const                   // Getter
-
-```
-
-
-* **Métodos sobrecargados por parámetros:** Tienen exactamente el mismo nombre dentro de la misma clase, pero cambian en la cantidad o tipo de variables que reciben.
-```cpp
-// Sobrecarga de recibirDanio:
-void recibirDanio(int puntos)                                          // Versión con 1 entero
-void recibirDanio(int puntos, const string& tipoDanio)                 // Versión con 1 entero y 1 texto
-
-// Sobrecarga de mostrar:
-void mostrar() const                                                   // Versión sin parámetros
-void mostrar(string titulo) const                                      // Versión con 1 texto
-void mostrar(bool detallado) const                                     // Versión con 1 booleano
-
-// Sobrecarga de atacar:
-void atacar(Criatura& objetivo)                                        // Versión básica (1 parámetro)
-void atacar(Criatura& objetivo, int potencia, const string& tipoDanio) // Versión elemental (3 parámetros)
-
-// Sobrecarga de curar:
-void curar()                                                           // Curación completa (0 parámetros)
-void curar(int puntos)                                                 // Curación parcial (1 parámetro)
-
-```
-
-
-* **Métodos estándar (sin sobrecarga):**
-```cpp
-void descansar(int turnos) // Método simple que solo tiene una versión de uso
-
-```
