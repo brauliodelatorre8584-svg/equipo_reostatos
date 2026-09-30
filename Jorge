@@ -1,1 +1,410 @@
+#include <iostream>
+#include <string>
+#include <limits>
+#include <cstdlib>
+#include <ctime>
 
+using namespace std;
+
+// ============================================================
+//  CONSTANTES DEL SISTEMA DE ENERGIA
+// ============================================================
+
+const int ENERGIA_MAX = 100;          // 0 = agotado, 100 = energia completa
+const int COSTO_ATAQUE_BASICO = 10;   // energia que gasta un ataque basico
+const int COSTO_ATAQUE_FUERTE = 25;   // energia que gasta un ataque fuerte
+const int COSTO_ESQUIVAR = 5;         // esquivar tambien gasta un poco
+const int RECUPERA_DESCANSO = 35;     // energia que se recupera al descansar
+const int ESQUIVA_BASE = 35;          // % de esquivar con energia maxima
+const int ESQUIVA_MIN = 5;            // % de esquivar con 0 de energia
+
+
+// ============================================================
+//  CLASE BASE
+// ============================================================
+
+class Criatura {
+private:
+    string nombre;
+    string tipo;
+    int vida;
+    int vidaMaxima;
+    int ataque;      // danio base del ataque basico
+    int energia;     // 0 (agotado) a ENERGIA_MAX (lleno de energia)
+
+    void gastarEnergia(int puntos) {
+        setEnergia(energia - puntos);
+    }
+
+    // El defensor intenta esquivar. Devuelve true si lo logra.
+    bool intentarEsquivar() {
+        int prob = probabilidadEsquivar();
+        if (rand() % 100 < prob) {
+            cout << nombre << " ESQUIVA el ataque! (probabilidad: " << prob << "%)\n";
+            gastarEnergia(COSTO_ESQUIVAR);
+            return true;
+        }
+        return false;
+    }
+
+public:
+    Criatura()
+        : nombre("Anonimo"), tipo("Desconocido"), vida(100), vidaMaxima(100), ataque(10), energia(ENERGIA_MAX) {}
+
+    Criatura(string nombre, string tipo, int vidaMax, int ataque)
+        : nombre(nombre), tipo(tipo), vida(vidaMax), vidaMaxima(vidaMax), ataque(ataque), energia(ENERGIA_MAX) {}
+
+    void setVida(int v) {
+        if (v < 0) v = 0;
+        if (v > vidaMaxima) v = vidaMaxima;
+        vida = v;
+    }
+
+    void setEnergia(int e) {
+        if (e < 0) e = 0;
+        if (e > ENERGIA_MAX) e = ENERGIA_MAX;
+        energia = e;
+    }
+
+    int getVida() const { return vida; }
+    int getVidaMaxima() const { return vidaMaxima; }
+    int getAtaque() const { return ataque; }
+    int getEnergia() const { return energia; }
+    string getNombre() const { return nombre; }
+    string getTipo() const { return tipo; }
+    bool estaVivo() const { return vida > 0; }
+    bool sinEnergia() const { return energia == 0; }
+
+    // Cuanta mas energia, mas probabilidad de esquivar.
+    // Sube linealmente de ESQUIVA_MIN (0 energia) a ESQUIVA_BASE (energia maxima).
+    int probabilidadEsquivar() const {
+        return ESQUIVA_MIN + (ESQUIVA_BASE - ESQUIVA_MIN) * energia / ENERGIA_MAX;
+    }
+
+    void recibirDanio(int puntos) {
+        setVida(vida - puntos);
+        cout << nombre << " recibe " << puntos << " de danio.\n";
+    }
+
+    // mostrar sobrecargado: resumen o ficha detallada
+    void mostrar() const {
+        cout << "[" << tipo << "] " << nombre
+             << " -> Vida: " << vida << "/" << vidaMaxima
+             << " | Energia: " << energia << "/" << ENERGIA_MAX
+             << " | Esquiva: " << probabilidadEsquivar() << "%\n";
+    }
+
+    void mostrar(bool detallado) const {
+        if (detallado) {
+            cout << "====================================\n";
+            cout << " FICHA DE CRIATURA\n";
+            cout << " Nombre:      " << nombre << "\n";
+            cout << " Tipo:        " << tipo << "\n";
+            cout << " Vida maxima: " << vidaMaxima << " HP\n";
+            cout << " Ataque base: " << ataque << "\n";
+            cout << " Esquiva:     " << probabilidadEsquivar() << "% (con energia completa)\n";
+            cout << "====================================\n";
+        } else {
+            mostrar();
+        }
+    }
+
+    // atacar sobrecargado: ataque basico (usa su propio ataque)
+    void atacar(Criatura& objetivo) {
+        gastarEnergia(COSTO_ATAQUE_BASICO);
+        cout << nombre << " ataca a " << objetivo.getNombre() << ":\n  ";
+        if (objetivo.intentarEsquivar()) return;
+
+        int danio = ataque + rand() % 5;
+        objetivo.recibirDanio(danio);
+    }
+
+    // ataque fuerte (el danio se indica al llamar)
+    void atacar(Criatura& objetivo, int potencia) {
+        gastarEnergia(COSTO_ATAQUE_FUERTE);
+        cout << nombre << " usa un ATAQUE FUERTE contra " << objetivo.getNombre() << ":\n  ";
+        if (objetivo.intentarEsquivar()) return;
+
+        objetivo.recibirDanio(potencia);
+    }
+
+    void curar(int puntos) {
+        int antes = vida;
+        setVida(vida + puntos);
+        cout << nombre << " se cura " << (vida - antes) << " HP.\n";
+    }
+
+    void descansar(int puntos) {
+        int antes = energia;
+        setEnergia(energia + puntos);
+        cout << nombre << " descansa y recupera " << (energia - antes) << " de energia.\n";
+    }
+};
+
+
+// ============================================================
+//  CLASES DERIVADAS (constructor por defecto y con nombre)
+// ============================================================
+
+class Goblin : public Criatura {
+public:
+    Goblin() : Criatura("Goblin Escurridizo", "Goblin", 50, 9) {}
+    Goblin(string nombre) : Criatura(nombre, "Goblin", 50, 9) {}
+};
+
+class Chispitas : public Criatura {
+public:
+    Chispitas() : Criatura("El temible chispitas", "Chispitas", 150, 14) {}
+    Chispitas(string nombre) : Criatura(nombre, "Chispitas", 150, 14) {}
+};
+
+class Enano : public Criatura {
+public:
+    Enano() : Criatura("Gimli el Enano", "Enano", 150, 12) {}
+    Enano(string nombre) : Criatura(nombre, "Enano", 150, 12) {}
+};
+
+class PersonaNormal : public Criatura {
+public:
+    PersonaNormal() : Criatura("Aldeano Juan", "Humano", 80, 10) {}
+    PersonaNormal(string nombre) : Criatura(nombre, "Humano", 80, 10) {}
+};
+
+class Elfo : public Criatura {
+public:
+    Elfo() : Criatura("Legolas el Elfo", "Elfo", 120, 11) {}
+    Elfo(string nombre) : Criatura(nombre, "Elfo", 120, 11) {}
+};
+
+class Dragon : public Criatura {
+public:
+    Dragon() : Criatura("Smaug", "Dragon", 300, 15) {}
+    Dragon(string nombre) : Criatura(nombre, "Dragon", 300, 15) {}
+};
+
+
+// ============================================================
+//  JUGADOR: una criatura + quien la controla + sus recursos
+// ============================================================
+
+struct Jugador {
+    Criatura criatura;
+    string etiqueta;   // "Jugador 1", "Jugador 2" o "CPU"
+    bool esNPC;
+    int fuertes;       // ataques fuertes restantes
+    int pociones;      // pociones restantes
+
+    Jugador(const Criatura& criatura, const string& etiqueta, bool esNPC)
+        : criatura(criatura), etiqueta(etiqueta), esNPC(esNPC), fuertes(3), pociones(3) {}
+};
+
+const int TOTAL_TIPOS = 6;
+
+
+// ============================================================
+//  UTILIDADES
+// ============================================================
+
+bool azar(int porcentaje) {
+    return rand() % 100 < porcentaje;
+}
+
+int leerOpcion(int minimo, int maximo) {
+    int valor;
+    while (true) {
+        cout << "> ";
+        if (cin >> valor) {
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            if (valor >= minimo && valor <= maximo) return valor;
+        } else {
+            if (cin.eof()) exit(0);
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        }
+        cout << "Opcion invalida, elige un numero entre " << minimo << " y " << maximo << ".\n";
+    }
+}
+
+Criatura crearCriatura(int tipo, const string& nombre) {
+    bool conNombre = !nombre.empty();
+    switch (tipo) {
+        case 1:  return conNombre ? Goblin(nombre)        : Goblin();
+        case 2:  return conNombre ? Chispitas(nombre)     : Chispitas();
+        case 3:  return conNombre ? Enano(nombre)         : Enano();
+        case 4:  return conNombre ? PersonaNormal(nombre) : PersonaNormal();
+        case 5:  return conNombre ? Elfo(nombre)          : Elfo();
+        default: return conNombre ? Dragon(nombre)        : Dragon();
+    }
+}
+
+int elegirTipo(const string& mensaje, bool permitirAleatorio) {
+    cout << "\n" << mensaje << "\n";
+    for (int i = 1; i <= TOTAL_TIPOS; i++) {
+        Criatura c = crearCriatura(i, "");
+        cout << "  " << i << ") " << c.getTipo() << " (" << c.getNombre() << ")"
+             << " | Vida: " << c.getVidaMaxima() << " | Ataque: " << c.getAtaque() << "\n";
+    }
+
+    int maxOpcion = TOTAL_TIPOS;
+    if (permitirAleatorio) {
+        maxOpcion = TOTAL_TIPOS + 1;
+        cout << "  " << maxOpcion << ") Aleatorio\n";
+    }
+
+    int opcion = leerOpcion(1, maxOpcion);
+    if (opcion == TOTAL_TIPOS + 1) opcion = 1 + rand() % TOTAL_TIPOS;
+    return opcion;
+}
+
+Jugador crearJugador(const string& etiqueta) {
+    int tipo = elegirTipo(etiqueta + ", elige tu criatura:", false);
+
+    cout << "Nombre de tu criatura (ENTER = " << etiqueta << "): ";
+    string nombre;
+    getline(cin, nombre);
+    if (nombre.empty()) nombre = etiqueta;
+
+    return Jugador(crearCriatura(tipo, nombre), etiqueta, false);
+}
+
+
+// ============================================================
+//  LOGICA DE COMBATE
+// ============================================================
+
+// Devuelve 1 (ataque basico), 2 (ataque fuerte), 3 (pocion) o 4 (descansar)
+int pedirAccion(const Jugador& j) {
+    while (true) {
+        cout << "\n" << j.etiqueta << ", que hara " << j.criatura.getNombre() << "?\n";
+        cout << "  1) Ataque basico (-" << COSTO_ATAQUE_BASICO << " energia)\n";
+        cout << "  2) Ataque fuerte (-" << COSTO_ATAQUE_FUERTE << " energia, quedan " << j.fuertes << ")\n";
+        cout << "  3) Pocion: cura 25% de la vida maxima (quedan " << j.pociones << ")\n";
+        cout << "  4) Descansar: recupera " << RECUPERA_DESCANSO << " de energia (no ataca)\n";
+
+        int accion = leerOpcion(1, 4);
+
+        if (accion == 2 && j.fuertes == 0)
+            cout << "Ya no te quedan ataques fuertes.\n";
+        else if (accion == 3 && j.pociones == 0)
+            cout << "No te quedan pociones.\n";
+        else if (accion == 3 && j.criatura.getVida() == j.criatura.getVidaMaxima())
+            cout << "Ya tienes la vida al maximo.\n";
+        else if (accion == 4 && j.criatura.getEnergia() == ENERGIA_MAX)
+            cout << "Tienes la energia al maximo, no necesitas descansar.\n";
+        else
+            return accion;
+    }
+}
+
+// Decision sencilla del NPC
+int decidirAccionNPC(const Jugador& npc) {
+    bool pocaVida = npc.criatura.getVida() * 100 < npc.criatura.getVidaMaxima() * 40;
+    bool pocaEnergia = npc.criatura.getEnergia() <= 40;
+
+    if (pocaVida && npc.pociones > 0 && azar(60)) return 3;
+    if (pocaEnergia && azar(50)) return 4;
+    if (npc.fuertes > 0 && azar(35)) return 2;
+    return 1;
+}
+
+void turno(Jugador& actor, Jugador& rival) {
+    int accion;
+
+    if (actor.criatura.sinEnergia()) {
+        // Con 0 de energia no hay eleccion: toca descansar a la fuerza
+        if (actor.esNPC) cout << "\nTurno de la CPU...\n";
+        else             cout << "\nTurno de " << actor.etiqueta << "...\n";
+        cout << actor.criatura.getNombre()
+             << " se ha quedado SIN ENERGIA y esta obligado a descansar!\n";
+        accion = 4;
+    } else if (actor.esNPC) {
+        cout << "\nTurno de la CPU...\n";
+        accion = decidirAccionNPC(actor);
+    } else {
+        accion = pedirAccion(actor);
+    }
+
+    cout << "\n";
+    if (accion == 1) {
+        actor.criatura.atacar(rival.criatura);
+    } else if (accion == 2) {
+        actor.fuertes--;
+        actor.criatura.atacar(rival.criatura, actor.criatura.getAtaque() * 2 + rand() % 7);
+    } else if (accion == 3) {
+        actor.pociones--;
+        actor.criatura.curar(actor.criatura.getVidaMaxima() / 4);
+    } else {
+        actor.criatura.descansar(RECUPERA_DESCANSO);
+    }
+}
+
+void batalla(Jugador& a, Jugador& b) {
+    cout << "\n===== COMIENZA EL COMBATE =====\n";
+    a.criatura.mostrar(true);
+    b.criatura.mostrar(true);
+
+    int numTurno = 1;
+    while (a.criatura.estaVivo() && b.criatura.estaVivo()) {
+        cout << "\n----- TURNO " << numTurno << " -----\n";
+        a.criatura.mostrar();
+        b.criatura.mostrar();
+
+        if (numTurno % 2 == 1) turno(a, b);
+        else                   turno(b, a);
+        numTurno++;
+    }
+
+    Jugador& ganador = a.criatura.estaVivo() ? a : b;
+
+    cout << "\n===== FIN DEL COMBATE =====\n";
+    if (ganador.esNPC) {
+        cout << "La CPU (" << ganador.criatura.getNombre() << ") te ha vencido. Intentalo de nuevo!\n";
+    } else {
+        cout << "Felicidades, " << ganador.etiqueta << "! "
+             << ganador.criatura.getNombre() << " gana el combate.\n";
+    }
+}
+
+
+// ============================================================
+//  MODOS DE JUEGO Y PROGRAMA PRINCIPAL
+// ============================================================
+
+void modoContraNPC() {
+    cout << "\n=== MODO: JUGADOR vs NPC ===\n";
+    Jugador jugador = crearJugador("Jugador 1");
+
+    int tipoRival = elegirTipo("Elige a tu rival NPC:", true);
+    Jugador npc(crearCriatura(tipoRival, ""), "CPU", true);
+
+    batalla(jugador, npc);
+}
+
+void modoDosJugadores() {
+    cout << "\n=== MODO: JUGADOR vs JUGADOR ===\n";
+    Jugador jugador1 = crearJugador("Jugador 1");
+    Jugador jugador2 = crearJugador("Jugador 2");
+
+    batalla(jugador1, jugador2);
+}
+
+int main() {
+    srand(time(0));
+
+    int opcion;
+    do {
+        cout << "\n==============================\n";
+        cout << "      ARENA DE CRIATURAS\n";
+        cout << "==============================\n";
+        cout << "  1) Jugador vs NPC\n";
+        cout << "  2) Jugador vs Jugador\n";
+        cout << "  3) Salir\n";
+        opcion = leerOpcion(1, 3);
+
+        if (opcion == 1) modoContraNPC();
+        else if (opcion == 2) modoDosJugadores();
+    } while (opcion != 3);
+
+    cout << "\nGracias por jugar!\n";
+    return 0;
+}
