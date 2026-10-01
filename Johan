@@ -1,1 +1,5 @@
-
+// Método exclusivo para la clase Chispitas, Ataque cargado
+void ataqueSuperCargado(Criatura& objetivo) {
+    cout << getNombre() << " Carga sus condensadores al 100% y lanza un disparo SUPER CARGADO a " << objetivo.getNombre() << ":\n  ";
+    objetivo.recibirDanio(100, "Rayo Eléctrico Devastador");
+}
