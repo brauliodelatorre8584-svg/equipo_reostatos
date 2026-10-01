@@ -3,3 +3,42 @@ void ataqueSuperCargado(Criatura& objetivo) {
     cout << getNombre() << " Carga sus condensadores al 100% y lanza un disparo SUPER CARGADO a " << objetivo.getNombre() << ":\n  ";
     objetivo.recibirDanio(100, "Rayo Eléctrico Devastador");
 }
+
+//funcion ocultar (esquiva el daño de un ataque)
+//Se debe declarar un atributo nuevo para saber si la criatura esta oculta o no
+class Goblin : public Criatura {
+private:
+    bool oculto; 
+
+public:
+    // Constructores
+    Goblin() : Criatura("Goblin Escurridizo", "Goblin", 50, 50), oculto(false) {}
+    Goblin(string nombre) : Criatura(nombre, "Goblin", 50, 50), oculto(false) {}
+    Goblin(string nombre, int vidaInicial, int vidaMax) : Criatura(nombre, "Goblin", vidaInicial, vidaMax), oculto(false) {}
+
+    // Función ocultarse
+    void ocultar() {
+        oculto = true;
+        cout << getNombre() << " se oculta en las sombras y se prepara para esquivar el proximo ataque!\n";
+    }
+
+    // Sobrescribimos recibirDanio para esquivar
+    void recibirDanio(int puntos) {
+        if (oculto) {
+            cout << getNombre() << " ¡ESQUIVA el ataque gracias a que estaba oculto en las sombras!\n";
+            oculto = false; // Se revela después de esquivar
+        } else {
+            Criatura::recibirDanio(puntos); // Llama al daño normal de Criatura
+        }
+    }
+
+    // Sobrescribimos recibirDanio (con tipo elemental) para esquivar
+    void recibirDanio(int puntos, const string& tipoDanio) {
+        if (oculto) {
+            cout << getNombre() << " ¡ESQUIVA el ataque de [" << tipoDanio << "] gracias a que estaba oculto!\n";
+            oculto = false; // Se revela después de esquivar
+        } else {
+            Criatura::recibirDanio(puntos, tipoDanio); // Llama al daño normal de Criatura
+        }
+    }
+};
