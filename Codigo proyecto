@@ -20,6 +20,10 @@ public:
         setVida(vidaInicial);
     }
 
+    void mostrar(const char* titulo) const {
+        mostrar(string(titulo));
+    }
+
     void setVida(int v) {
         if (v < 0) v = 0;
         if (v > vidaMaxima) v = vidaMaxima;
