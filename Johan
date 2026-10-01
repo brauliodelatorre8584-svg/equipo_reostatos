@@ -42,3 +42,37 @@ public:
         }
     }
 };
+
+//Ahora lo mismo para la clase elfo, solo estas 2 criaturas tienen esta habilidad
+class Elfo : public Criatura {
+private:
+    bool oculto;
+
+public:
+    Elfo() : Criatura("Legolas el Elfo", "Elfo", 120, 120), oculto(false) {}
+    Elfo(string nombre) : Criatura(nombre, "Elfo", 120, 120), oculto(false) {}
+    Elfo(string nombre, int vidaInicial, int vidaMax) : Criatura(nombre, "Elfo", vidaInicial, vidaMax), oculto(false) {}
+
+    void ocultar() {
+        oculto = true;
+        cout << getNombre() << " usa su camuflaje elfico para ocultarse entre la naturaleza y esquivar!\n";
+    }
+
+    void recibirDanio(int puntos) {
+        if (oculto) {
+            cout << getNombre() << " ¡ESQUIVA agilmente el ataque desde las sombras!\n";
+            oculto = false;
+        } else {
+            Criatura::recibirDanio(puntos);
+        }
+    }
+
+    void recibirDanio(int puntos, const string& tipoDanio) {
+        if (oculto) {
+            cout << getNombre() << " ¡ESQUIVA agilmente el ataque de [" << tipoDanio << "]!\n";
+            oculto = false;
+        } else {
+            Criatura::recibirDanio(puntos, tipoDanio);
+        }
+    }
+};
