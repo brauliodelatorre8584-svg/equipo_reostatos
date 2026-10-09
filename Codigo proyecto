@@ -1,21 +1,36 @@
 #include <iostream>
 #include <string>
-
+#include <vector>
+#include <limits>
+#include <cstdlib>
+#include <ctime>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 using namespace std;
-
 class Criatura {
-private:
+protected:
     string nombre;
     string tipo;
     int vida;
     int vidaMaxima;
-
+    bool puedeAtacar(const Criatura& objetivo) const {
+        if (!estaVivo()) {
+            cout << nombre << " esta derrotado y no puede atacar.\n";
+            return false;
+        }
+        if (!objetivo.estaVivo()) {
+            cout << objetivo.getNombre() << " ya esta derrotado.\n";
+            return false;
+        }
+        return true;
+    }
 public:
     // Constructores sobrecargados de la clase base
     Criatura() 
         : nombre("Anonimo"), tipo("Desconocido"), vida(100), vidaMaxima(100) {}
 
-    Criatura(string nombre, string tipo, int vidaInicial, int vidaMax) 
+   Criatura(const string& nombre, const string& tipo, int vidaInicial, int vidaMax)
         : nombre(nombre), tipo(tipo), vidaMaxima(vidaMax) {
         setVida(vidaInicial);
     }
@@ -34,6 +49,7 @@ public:
     int getVidaMaxima() const { return vidaMaxima; }
     string getNombre() const { return nombre; }
     string getTipo() const { return tipo; }
+    bool estaVivo() const { return vida > 0; }
 
     void recibirDanio(int puntos) {
         setVida(vida - puntos);
@@ -41,8 +57,16 @@ public:
     }
 
     void recibirDanio(int puntos, const string& tipoDanio) {
+            void recibirDanio(int puntos) {
+        if (puntos < 0) return;
+        if (!estaVivo()) {
+            cout << nombre << " ya esta derrotado.\n";
+            return;
+        }
         setVida(vida - puntos);
-        cout << nombre << " recibe " << puntos << " de daño por [" << tipoDanio << "]!\n";
+        cout << nombre << " recibe " << puntos << " de daño.\n";
+        if (!estaVivo()) cout << nombre << " ha sido derrotado!\n";
+    }
     }
 
     // Métodos mostrar sobrecargados
