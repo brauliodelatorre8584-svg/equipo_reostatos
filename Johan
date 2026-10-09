@@ -76,3 +76,362 @@ public:
         }
     }
 };
+
+
+//Archuvo Criaturas.cpp 
+
+#include "Criaturas.h"
+#include <vector>
+#include <limits>
+#include <cstdlib>
+
+using namespace std;
+
+// ===================== CRIATURA: METODOS PROTEGIDOS =====================
+
+// Valida que el ataque se pueda realizar (atacante vivo y objetivo vivo)
+bool Criatura::puedeAtacar(const Criatura& objetivo) const {
+    if (!estaVivo()) {
+        cout << nombre << " esta derrotado y no puede atacar.\n";
+        return false;
+    }
+    if (!objetivo.estaVivo()) {
+        cout << objetivo.getNombre() << " ya esta derrotado.\n";
+        return false;
+    }
+    return true;
+}
+
+// ===================== CONSTRUCTORES Y DESTRUCTOR =====================
+
+Criatura::Criatura()
+    : nombre("Anonimo"), tipo("Desconocido"), vida(100), vidaMaxima(100) {}
+
+Criatura::Criatura(const string& nombre, const string& tipo, int vidaInicial, int vidaMax)
+    : nombre(nombre), tipo(tipo), vidaMaxima(vidaMax) {
+    setVida(vidaInicial);
+}
+
+Criatura::~Criatura() {}
+
+// ===================== GETTERS Y SETTERS =====================
+
+void Criatura::setVida(int v) {
+    if (v < 0) v = 0;
+    if (v > vidaMaxima) v = vidaMaxima;
+    vida = v;
+}
+
+int Criatura::getVida() const { return vida; }
+int Criatura::getVidaMaxima() const { return vidaMaxima; }
+string Criatura::getNombre() const { return nombre; }
+string Criatura::getTipo() const { return tipo; }
+
+bool Criatura::estaVivo() const { return vida > 0; }
+
+// ===================== RECIBIR DAÑO =====================
+
+void Criatura::recibirDanio(int puntos) {
+    if (puntos < 0) return;
+    if (!estaVivo()) {
+        cout << nombre << " ya esta derrotado.\n";
+        return;
+    }
+    setVida(vida - puntos);
+    cout << nombre << " recibe " << puntos << " de daño.\n";
+    if (!estaVivo()) cout << nombre << " ha sido derrotado!\n";
+}
+
+void Criatura::recibirDanio(int puntos, const string& tipoDanio) {
+    if (puntos < 0) return;
+    if (!estaVivo()) {
+        cout << nombre << " ya esta derrotado.\n";
+        return;
+    }
+    setVida(vida - puntos);
+    cout << nombre << " recibe " << puntos << " de daño por [" << tipoDanio << "]!\n";
+    if (!estaVivo()) cout << nombre << " ha sido derrotado!\n";
+}
+
+// ===================== MOSTRAR (SOBRECARGADO) =====================
+
+void Criatura::mostrar() const {
+    cout << "[" << tipo << "] " << nombre << " -> Vida: " << vida << "/" << vidaMaxima << "\n";
+}
+
+void Criatura::mostrar(const string& titulo) const {
+    cout << "--- " << titulo << " ---\n";
+    cout << "[" << tipo << "] " << nombre << " | HP: " << vida << "/" << vidaMaxima << "\n";
+}
+
+// Evita que mostrar("texto") se convierta a bool y llame a la ficha detallada
+void Criatura::mostrar(const char* titulo) const {
+    mostrar(string(titulo));
+}
+
+void Criatura::mostrar(bool detallado) const {
+    if (detallado) {
+        cout << "====================================\n";
+        cout << " FICHA DE CRIATURA\n";
+        cout << " Nombre:      " << nombre << "\n";
+        cout << " Tipo:        " << tipo << "\n";
+        cout << " Vida actual: " << vida << " HP\n";
+        cout << " Vida maxima: " << vidaMaxima << " HP\n";
+        cout << " Estado:      " << (vida > 0 ? "Vivo y peleando" : "Derrotado") << "\n";
+        cout << "====================================\n";
+    } else {
+        mostrar();
+    }
+}
+
+// ===================== ATACAR, CURAR Y DESCANSAR =====================
+
+// atacar(Criatura&) es virtual: cada clase hija lo sobrescribe con su propio daño
+void Criatura::atacar(Criatura& objetivo) {
+    if (!puedeAtacar(objetivo)) return;
+    cout << nombre << " ataca a " << objetivo.getNombre() << ":\n  ";
+    objetivo.recibirDanio(10);
+}
+
+void Criatura::atacar(Criatura& objetivo, int potencia, const string& tipoDanio) {
+    if (!puedeAtacar(objetivo)) return;
+    cout << nombre << " usa un ATAQUE ELEMENTAL contra " << objetivo.getNombre() << ":\n  ";
+    objetivo.recibirDanio(potencia, tipoDanio);
+}
+
+void Criatura::curar() {
+    if (!estaVivo()) {
+        cout << nombre << " esta derrotado y no puede curarse.\n";
+        return;
+    }
+    vida = vidaMaxima;
+    cout << nombre << " se curó completamente al 100% (" << vidaMaxima << " HP).\n";
+}
+
+void Criatura::curar(int puntos) {
+    if (puntos < 0) return;
+    if (!estaVivo()) {
+        cout << nombre << " esta derrotado y no puede curarse.\n";
+        return;
+    }
+    setVida(vida + puntos);
+    cout << nombre << " se cura " << puntos << " HP.\n";
+}
+
+void Criatura::descansar(int turnos) {
+    if (turnos < 0) return;
+    if (!estaVivo()) {
+        cout << nombre << " esta derrotado y no puede descansar.\n";
+        return;
+    }
+    int recuperado = turnos * 20;
+    setVida(vida + recuperado);
+    cout << nombre << " descansa durante " << turnos << " turnos y recupera " << recuperado << " HP.\n";
+}
+
+
+// FUNCIONES AUXILIARES
+
+// Lee un entero validando que no sea texto y que este dentro del rango
+int leerEntero(const string& mensaje, int minimo, int maximo) {
+    int valor;
+    while (true) {
+        cout << mensaje;
+        cin >> valor;
+
+        if (cin.eof()) {
+            cout << "\nEntrada finalizada.\n";
+            exit(0);
+        }
+        if (cin.fail()) {
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            cout << "Entrada invalida, escribe un numero.\n";
+            continue;
+        }
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+
+        if (valor < minimo || valor > maximo) {
+            cout << "Opcion fuera de rango (" << minimo << "-" << maximo << ").\n";
+            continue;
+        }
+        return valor;
+    }
+}
+
+Criatura* crearJugador(int opcion) {
+    switch (opcion) {
+        case 1:  return new Elfo("Aragorn el Elfo");
+        case 2:  return new Enano("Thorin el Enano");
+        default: return new PersonaNormal("Aldeano Pedro");
+    }
+}
+
+Criatura* crearEnemigo(int opcion) {
+    switch (opcion) {
+        case 1:  return new Goblin("Goblin Salvaje");
+        case 2:  return new Chispitas();
+        default: return new Dragon();
+    }
+}
+
+
+// DEMOSTRACIÓN DE TODAS LAS FUNCIONES
+
+void demostracion() {
+    cout << "\n=== INSTANCIACIÓN USANDO CONSTRUCTORES POR DEFECTO ===\n";
+    Goblin goblinDefecto;               // Llama a Goblin()
+    Enano enanoDefecto;                 // Llama a Enano()
+    PersonaNormal personaDefecto;       // Llama a PersonaNormal()
+
+    goblinDefecto.mostrar();
+    enanoDefecto.mostrar();
+    personaDefecto.mostrar();
+
+    cout << "\n=== INSTANCIACIÓN USANDO CONSTRUCTORES SOBRECARGADOS ===\n";
+    Elfo elfoCustom("Elrond");                                // Llama a Elfo(string)
+    Dragon dragonJefe("Alduin el Devorador", 500, 500);       // Llama a Dragon(string, int, int)
+    Goblin goblinLider("Jefe Raktar", 90, 90);                // Llama a Goblin(string, int, int)
+    Chispitas chispitas;                                      // Ahora nace con 200/200
+
+    elfoCustom.mostrar();
+    dragonJefe.mostrar("BOSS DE ZONA");   // Ahora si imprime el titulo
+    goblinLider.mostrar(true);
+    chispitas.mostrar();
+
+    cout << "\n=== COMBATE (atacar y atacar elemental) ===\n";
+    elfoCustom.atacar(goblinLider);
+    dragonJefe.atacar(elfoCustom, 40, "Fuego");
+    goblinLider.atacar(elfoCustom);
+    chispitas.atacar(enanoDefecto);
+
+    cout << "\n=== DAÑO DIRECTO (recibirDanio sobrecargado) ===\n";
+    personaDefecto.recibirDanio(20);
+    personaDefecto.recibirDanio(15, "Veneno");
+    personaDefecto.recibirDanio(-50);    // Se ignora: no cura
+
+    cout << "\n=== CURAR Y DESCANSAR ===\n";
+    elfoCustom.curar(15);
+    elfoCustom.descansar(1);
+    personaDefecto.curar(-30);           // Se ignora: no daña
+    goblinLider.curar();
+    elfoCustom.mostrar("Elfo despues de curarse");
+    goblinLider.mostrar(true);
+
+    cout << "\n=== DERROTADOS NO PUEDEN PELEAR (estaVivo) ===\n";
+    goblinDefecto.recibirDanio(100);     // 50 de vida -> queda derrotado
+    goblinDefecto.atacar(enanoDefecto);  // No puede atacar
+    enanoDefecto.atacar(goblinDefecto);  // No se puede atacar a un derrotado
+    goblinDefecto.curar();               // No puede curarse
+    goblinDefecto.mostrar(true);
+
+    cout << "\n=== POLIMORFISMO (atacar virtual + override) ===\n";
+    Enano victima("Saco de Entrenamiento", 1000, 1000);
+    vector<Criatura*> luchadores;
+    luchadores.push_back(new Goblin("Goblin Rapido"));
+    luchadores.push_back(new Elfo("Legolas"));
+    luchadores.push_back(new Dragon("Smaug"));
+    luchadores.push_back(new PersonaNormal("Aldeano Luis"));
+
+    for (Criatura* c : luchadores) {
+        c->atacar(victima);    // Cada clase hija hace su propio ataque
+    }
+    victima.mostrar();
+
+    for (Criatura* c : luchadores) {
+        delete c;              // Funciona bien gracias al destructor virtual
+    }
+}
+
+
+// JUEGO POR TURNOS
+
+void jugar() {
+    cout << "\n=== ELIGE TU PERSONAJE ===\n";
+    cout << " 1. Elfo\n 2. Enano\n 3. Persona normal\n";
+    int opJugador = leerEntero("Opcion: ", 1, 3);
+
+    cout << "\n=== ELIGE A TU ENEMIGO ===\n";
+    cout << " 1. Goblin\n 2. Chispitas\n 3. Dragon\n";
+    int opEnemigo = leerEntero("Opcion: ", 1, 3);
+
+    Criatura* jugador = crearJugador(opJugador);
+    Criatura* enemigo = crearEnemigo(opEnemigo);
+
+    int usosElemental = 3;   // Ataques elementales disponibles
+    int usosPocion = 1;      // Curaciones totales disponibles
+    int turno = 1;
+
+    cout << "\n!!! " << jugador->getNombre() << " VS " << enemigo->getNombre() << " !!!\n";
+
+    while (jugador->estaVivo() && enemigo->estaVivo()) {
+        cout << "\n########## TURNO " << turno << " ##########\n";
+        jugador->mostrar();
+        enemigo->mostrar();
+
+        cout << "\n1. Atacar\n";
+        cout << "2. Ataque elemental (" << usosElemental << " usos)\n";
+        cout << "3. Curar 25 HP\n";
+        cout << "4. Descansar 1 turno\n";
+        cout << "5. Pocion total (" << usosPocion << " uso)\n";
+        int opcion = leerEntero("Elige una accion: ", 1, 5);
+
+        cout << "\n";
+        bool turnoGastado = true;
+        switch (opcion) {
+            case 1:
+                jugador->atacar(*enemigo);
+                break;
+            case 2:
+                if (usosElemental > 0) {
+                    jugador->atacar(*enemigo, 30, "Fuego");
+                    usosElemental--;
+                } else {
+                    cout << "Ya no te quedan ataques elementales.\n";
+                    turnoGastado = false;
+                }
+                break;
+            case 3:
+                jugador->curar(25);
+                break;
+            case 4:
+                jugador->descansar(1);
+                break;
+            case 5:
+                if (usosPocion > 0) {
+                    jugador->curar();
+                    usosPocion--;
+                } else {
+                    cout << "Ya no te quedan pociones.\n";
+                    turnoGastado = false;
+                }
+                break;
+        }
+
+        if (!turnoGastado) continue;   // No se pierde el turno por una opcion invalida
+
+        // Turno del enemigo (solo si sigue vivo)
+        if (enemigo->estaVivo()) {
+            cout << "\n-- Turno del enemigo --\n";
+            if (rand() % 100 < 70) {
+                enemigo->atacar(*jugador);
+            } else {
+                enemigo->atacar(*jugador, 15, "Sombra");
+            }
+        }
+        turno++;
+    }
+
+    cout << "\n=====================================\n";
+    if (jugador->estaVivo()) {
+        cout << " VICTORIA! " << jugador->getNombre() << " derroto a " << enemigo->getNombre() << ".\n";
+    } else {
+        cout << " DERROTA... " << enemigo->getNombre() << " te ha vencido.\n";
+    }
+    cout << "=====================================\n";
+    jugador->mostrar(true);
+    enemigo->mostrar(true);
+
+    delete jugador;
+    delete enemigo;
+}
