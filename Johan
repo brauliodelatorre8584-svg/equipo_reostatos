@@ -2,6 +2,66 @@
 #include <string>
 
 class Criatura {
+protected:
+    std::string nombre;
+    int vida;
+
+public:
+    Criatura(std::string n, int v) : nombre(n), vida(v) {}
+
+    void mostrar() const {
+        std::cout << "Criatura: " << nombre << " | Vida: " << vida << std::endl;
+    }
+};
+
+class Bestia : public Criatura {
+private:
+    int fuerzaGarras;
+
+public:
+    Bestia(std::string n, int v, int g)
+        : Criatura(n, v), fuerzaGarras(g) {}
+
+    void morder() const {
+        std::cout << nombre << " lanza un mordisco salvaje aplicando sus garras con fuerza "
+                  << fuerzaGarras << "." << std::endl;
+    }
+};
+
+class Hechicero : public Criatura {
+private:
+    int mana;
+
+public:
+    Hechicero(std::string n, int v, int m)
+        : Criatura(n, v), mana(m) {}
+
+    void lanzarHechizo() const {
+        std::cout << nombre << " canaliza una explosión mágica usando "
+                  << mana << " puntos de mana." << std::endl;
+    }
+};
+
+int main() {
+    Bestia miBestia("Quimera", 200, 35);
+    Hechicero miHechicero("Merlin", 110, 80);
+
+    std::cout << "=== DEMOSTRACION DE BESTIA ===" << std::endl;
+    miBestia.mostrar();
+    miBestia.morder();
+
+    std::cout << "\n=== DEMOSTRACION DE HECHICERO ===" << std::endl;
+    miHechicero.mostrar();
+    miHechicero.lanzarHechizo();
+
+    return 0;
+};
+
+
+
+
+
+class Criatura {
 private:
     std::string nombre;
     std::string tipo;
