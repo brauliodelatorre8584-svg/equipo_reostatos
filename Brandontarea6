@@ -1,1 +1,93 @@
+// Actividad Extraclase - Semana 6
+// POO - Sobrecarga de constructores/métodos y miembros static
+// Compilar con: g++ -std=c++17 -Wall criatura.cpp -o criatura
 
+#include <iostream>
+#include <string>
+
+using namespace std;
+
+class Criatura {
+private:
+    string nombre;
+    int vida;
+    int ataque;
+    static int contador;
+
+public:
+    Criatura() : nombre("Desconocida"), vida(100), ataque(10) {
+        contador++; // actualiza el contador (miembro static)
+        cout << "[Constructor vacio] Se creo: " << nombre << endl;
+    }
+
+    Criatura(const string& nombre) : nombre(nombre), vida(100), ataque(10) {
+        contador++;
+        cout << "[Constructor con nombre] Se creo: " << this->nombre << endl;
+    }
+
+    Criatura(const string& nombre, int vida, int ataque)
+        : nombre(nombre), vida(vida), ataque(ataque) {
+        contador++;
+        cout << "[Constructor completo] Se creo: " << this->nombre << endl;
+    }
+
+    ~Criatura() {
+        contador--;
+        cout << "[Destructor] Se destruyo: " << nombre << endl;
+    }
+    string getNombre() const { return nombre; }
+    int getVida() const { return vida; }
+    int getAtaque() const { return ataque; }
+
+  
+
+    void atacar() const {
+        cout << nombre << " ataca con " << ataque << " de dano." << endl;
+    }
+
+    void atacar(int extra) const {
+        cout << nombre << " ataca con " << (ataque + extra)
+             << " de dano (" << ataque << " base + " << extra << " extra)." << endl;
+    }
+
+
+    static int cuantasHay() {
+        return contador;
+    }
+};
+
+int Criatura::contador = 0;
+
+int main() {
+    cout << "=== Creando criaturas con distintos constructores ===" << endl;
+    Criatura c1;                            
+    Criatura c2("Dragon");                   
+    Criatura* c3 = new Criatura("Goblin", 60, 15); 
+    Criatura* c4 = new Criatura("Troll", 150, 25); 
+
+    cout << "\nCriaturas existentes: " << Criatura::cuantasHay() << endl;
+
+    cout << "\n=== Probando metodo sobrecargado atacar() ===" << endl;
+    c2.atacar();      
+    c3->atacar(5);    
+
+    cout << "\n=== Destruyendo algunas criaturas ===" << endl;
+    delete c3;
+    delete c4;
+
+    cout << "\nCriaturas existentes despues de destruir: "
+         << Criatura::cuantasHay() << endl;
+
+  
+    {
+        cout << "\n=== Criatura temporal en un bloque ===" << endl;
+        Criatura temporal("Fantasma", 40, 8);
+        cout << "Criaturas existentes: " << Criatura::cuantasHay() << endl;
+    } // temporal se destruye aquí
+
+    cout << "\nCriaturas existentes al salir del bloque: "
+         << Criatura::cuantasHay() << endl;
+
+    cout << "\n=== Fin del programa ===" << endl;
+    return 0;
+}
