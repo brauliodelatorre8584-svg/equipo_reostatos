@@ -1,5 +1,173 @@
 #include <iostream>
 #include <string>
+#include <vector>
+
+/ =============================================================================
+class Criatura {
+protected:
+    std::string nombre;
+    int vida;
+    int ataque;
+
+public:
+    Criatura(std::string n, int v, int a) 
+        : nombre(n), vida(v), ataque(a) {}
+
+    // Destructor virtual imprescindible para la correcta liberacion de memoria
+    virtual ~Criatura() = default;
+
+    // Metodos virtuales puros (Contrato abstracto)
+    virtual void atacar(Criatura& objetivo) = 0;
+    virtual void habilidadEspecial(Criatura& objetivo) = 0;
+
+    // Metodos concretos reutilizados por todas las subclases
+    void mostrar() const {
+        std::cout << "Criatura: " << nombre 
+                  << " | Vida: " << vida 
+                  << " | Ataque base: " << ataque << "\n";
+    }
+
+    void recibirDanio(int cantidad) {
+        vida -= cantidad;
+        if (vida < 0) vida = 0;
+        std::cout << nombre << " recibe " << cantidad 
+                  << " de danio. (Vida restante: " << vida << ")\n";
+    }
+
+    bool estaViva() const {
+        return vida > 0;
+    }
+
+    std::string getNombre() const {
+        return nombre;
+    }
+};
+
+// =============================================================================
+// CLASES DERIVADAS 
+// Cada subclase cumple el contrato redefiniendo los metodos virtuales puros.
+// =============================================================================
+
+// Subclase 1: Guerrero
+class Guerrero : public Criatura {
+public:
+    Guerrero(std::string n, int v, int a) : Criatura(n, v, a) {}
+
+    void atacar(Criatura& objetivo) override {
+        std::cout << nombre << " ataca con su espada a " << objetivo.getNombre() << "!\n";
+        objetivo.recibirDanio(ataque);
+    }
+
+    void habilidadEspecial(Criatura& objetivo) override {
+        std::cout << nombre << " ejecuta un Golpe Devastador sobre " << objetivo.getNombre() << "!\n";
+        objetivo.recibirDanio(ataque * 2);
+    }
+};
+
+// Mago
+class Mago : public Criatura {
+public:
+    Mago(std::string n, int v, int a) : Criatura(n, v, a) {}
+
+    void atacar(Criatura& objetivo) override {
+        std::cout << nombre << " lanza un proyectil mágico a " << objetivo.getNombre() << "!\n";
+        objetivo.recibirDanio(ataque);
+    }
+
+    void habilidadEspecial(Criatura& objetivo) override {
+        std::cout << nombre << " invoca una Bola de Fuego sobre " << objetivo.getNombre() << "!\n";
+        objetivo.recibirDanio(ataque + 25);
+    }
+};
+
+// Arquero
+class Arquero : public Criatura {
+public:
+    Arquero(std::string n, int v, int a) : Criatura(n, v, a) {}
+
+    void atacar(Criatura& objetivo) override {
+        std::cout << nombre << " dispara una flecha certera a " << objetivo.getNombre() << "!\n";
+        objetivo.recibirDanio(ataque);
+    }
+
+    void habilidadEspecial(Criatura& objetivo) override {
+        std::cout << nombre << " realiza una Lluvia de Flechas sobre " << objetivo.getNombre() << "!\n";
+        objetivo.recibirDanio(ataque + 15);
+    }
+};
+
+
+void combate(Criatura& c1, Criatura& c2) {
+    std::cout << "\n================ INICIO DEL COMBATE ================\n";
+    c1.mostrar();
+    c2.mostrar();
+    std::cout << "----------------------------------------------------\n";
+
+    int turno = 1;
+    while (c1.estaViva() && c2.estaViva()) {
+        std::cout << "\n--- Turno " << turno << " ---\n";
+
+        // Polimorfismo en accin: c1 ataca a c2
+        if (turno % 2 != 0) {
+            c1.atacar(c2);
+        } else {
+            c1.habilidadEspecial(c2);
+        }
+
+        // Si el rival sigue con vida, responde el ataque (polimorfismo)
+        if (c2.estaViva()) {
+            if (turno % 2 != 0) {
+                c2.atacar(c1);
+            } else {
+                c2.habilidadEspecial(c1);
+            }
+        }
+        turno++;
+    }
+
+    std::cout << "\n================ FIN DEL COMBATE ================\n";
+    if (c1.estaViva()) {
+        std::cout << "i" << c1.getNombre() << " ha ganado el combate!\n";
+    } else {
+        std::cout << "i" << c2.getNombre() << " ha ganado el combate!\n";
+    }
+}
+
+// =============================================================================
+// PROGRAMA PRINCIPAL 
+// =============================================================================
+int main() {
+    // Requisito: Contenedor polimorfico vector<Criatura*>
+    std::vector<Criatura*> ejercito;
+
+    ejercito.push_back(new Guerrero("Thorin", 100, 15));
+    ejercito.push_back(new Mago("Gandalf", 75, 20));
+    ejercito.push_back(new Arquero("Legolas", 85, 18));
+
+    // Mostrar el estado inicial
+    std::cout << "--- ESTADO INICIAL DE LAS CRIATURAS ---\n";
+    for (const Criatura* c : ejercito) {
+        c->mostrar();
+    }
+
+    // Ejecutar un combate entre las dos primeras criaturas
+    combate(*ejercito[0], *ejercito[1]);
+
+    for (Criatura* c : ejercito) {
+        delete c;
+    }
+    ejercito.clear();
+
+    return 0;
+}
+
+
+
+
+
+
+#include <iostream>
+#include <string>
 
 class Criatura {
 protected:
