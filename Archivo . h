@@ -1,193 +1,223 @@
 #ifndef CRIATURAS_H
 #define CRIATURAS_H
 
-#include <iostream>
 #include <string>
+#include <vector>
+#include <memory>
 
+using namespace std;
+
+int aleatorio(int minimo, int maximo);
+int leerEntero(const string& mensaje, int minimo, int maximo);
+void separador(const string& titulo);
+
+class IVolador {
+public:
+    virtual ~IVolador() {}
+    virtual void despegar() = 0;
+    virtual void aterrizar() = 0;
+    virtual bool estaVolando() const = 0;
+};
 
 class Criatura {
-protected:   
-    std::string nombre;
-    std::string tipo;
+protected:
+    string nombre;
+    string tipo;
     int vida;
     int vidaMaxima;
 
-   
+    static int totalCriaturas;
+
     bool puedeAtacar(const Criatura& objetivo) const;
 
+    virtual void mostrarExtra() const {}
+
 public:
-  
     Criatura();
-    Criatura(const std::string& nombre, const std::string& tipo, int vidaInicial, int vidaMax);
-
-
+    Criatura(const string& nombre, const string& tipo, int vidaInicial, int vidaMax);
     virtual ~Criatura();
 
-    void setVida(int v);
-    int getVida() const;
-    int getVidaMaxima() const;
-    std::string getNombre() const;
-    std::string getTipo() const;
-    bool estaVivo() const;
+    virtual int calcularDanioBase() const = 0;
+    virtual string getTipoDanio() const = 0;
+    virtual void habilidadEspecial(Criatura& objetivo) = 0;
+    virtual string getGrito() const = 0;
+    virtual string getDescripcion() const = 0;
 
+    virtual int calcularResistencia(const string& tipoDanio) const;
+    virtual void descansar(int turnos);
+
+    static int getTotalCriaturas() { return totalCriaturas; }
+
+    void setVida(int v);
+
+    int getVida() const { return vida; }
+    int getVidaMaxima() const { return vidaMaxima; }
+    string getNombre() const { return nombre; }
+    string getTipo() const { return tipo; }
+    bool estaVivo() const { return vida > 0; }
 
     void recibirDanio(int puntos);
-    void recibirDanio(int puntos, const std::string& tipoDanio);
-
+    void recibirDanio(int puntos, const string& tipoDanio);
 
     void mostrar() const;
-    void mostrar(const std::string& titulo) const;
-    void mostrar(const char* titulo) const;   // Evita que mostrar("texto") se convierta a bool
+    void mostrar(const char* titulo) const;
+    void mostrar(string titulo) const;
     void mostrar(bool detallado) const;
 
-    virtual void atacar(Criatura& objetivo);
-    void atacar(Criatura& objetivo, int potencia, const std::string& tipoDanio);
+    void atacar(Criatura& objetivo);
+    void atacar(Criatura& objetivo, int potencia, const string& tipoDanio);
+    void usarHabilidad(Criatura& objetivo);
 
     void curar();
-    void curar(int puntos);                           --aqui esta la funcion que tu me diste 
-    void descansar(int turnos);
+    void curar(int puntos);
 };
 
+class Humanoide : public Criatura {
+protected:
+    int armadura;
 
-class Goblin : public Criatura {             ---johan aqui estan las otras derivadas de las clases ya cada una con sus constructures sobreccargados 
+    void mostrarExtra() const override;
+
 public:
-    using Criatura::atacar;
+    Humanoide(const string& nombre, const string& tipo, int vidaInicial, int vidaMax, int armadura);
 
- 
-    Goblin()
-        : Criatura("Goblin Escurridizo", "Goblin", 50, 50) {}
-    Goblin(const std::string& nombre)
-        : Criatura(nombre, "Goblin", 50, 50) {}
-    Goblin(const std::string& nombre, int vidaInicial, int vidaMax)
-        : Criatura(nombre, "Goblin", vidaInicial, vidaMax) {}
-
-    void atacar(Criatura& objetivo) override {
-        if (!puedeAtacar(objetivo)) return;
-        std::cout << nombre << " da una punalada traicionera a " << objetivo.getNombre() << ":\n  ";
-        objetivo.recibirDanio(8);
-    }
+    string getTipoDanio() const override;
+    int calcularResistencia(const string& tipoDanio) const override;
+    int getArmadura() const { return armadura; }
 };
 
-class Chispitas : public Criatura {
+class BestiaMagica : public Criatura {
+protected:
+    string elemento;
+
+    void mostrarExtra() const override;
+
 public:
-    using Criatura::atacar;
+    BestiaMagica(const string& nombre, const string& tipo, int vidaInicial, int vidaMax,
+                 const string& elemento);
 
-    Chispitas()
-        : Criatura("El temible chispitas", "Chispitas", 200, 200) {}
-
-    Chispitas(const std::string& nombre)
-        : Criatura(nombre, "Chispitas", 200, 200) {}
-
-    Chispitas(const std::string& nombre, int vidaInicial, int vidaMax)
-        : Criatura(nombre, "Chispitas", vidaInicial, vidaMax) {}
-
-    void atacar(Criatura& objetivo) override {
-        if (!puedeAtacar(objetivo)) return;
-        std::cout << nombre << " lanza una descarga de chispas a " << objetivo.getNombre() << ":\n  ";
-        objetivo.recibirDanio(15);
-    }
+    string getTipoDanio() const override;
+    string getElemento() const { return elemento; }
 };
 
-class Enano : public Criatura {
+class Goblin : public Humanoide {
 public:
-    using Criatura::atacar;
+    Goblin();
+    Goblin(string nombre);
+    Goblin(string nombre, int vidaInicial, int vidaMax);
 
-
-    Enano()
-        : Criatura("Gimli el Enano", "Enano", 150, 150) {}
-
-
-    Enano(const std::string& nombre)
-        : Criatura(nombre, "Enano", 150, 150) {}
-
-
-    Enano(const std::string& nombre, int vidaInicial, int vidaMax)
-        : Criatura(nombre, "Enano", vidaInicial, vidaMax) {}
-
-    void atacar(Criatura& objetivo) override {
-        if (!puedeAtacar(objetivo)) return;
-        std::cout << nombre << " golpea con su hacha a " << objetivo.getNombre() << ":\n  ";
-        objetivo.recibirDanio(14);
-    }
+    int calcularDanioBase() const override;
+    string getGrito() const override;
+    string getDescripcion() const override;
+    void habilidadEspecial(Criatura& objetivo) override;
 };
 
-class PersonaNormal : public Criatura {
+class Enano : public Humanoide {
 public:
-    using Criatura::atacar;
+    Enano();
+    Enano(string nombre);
+    Enano(string nombre, int vidaInicial, int vidaMax);
 
-
-    PersonaNormal()
-        : Criatura("Aldeano Juan", "Humano", 80, 80) {}
-
-  
-    PersonaNormal(const std::string& nombre)
-        : Criatura(nombre, "Humano", 80, 80) {}
-
-
-    PersonaNormal(const std::string& nombre, int vidaInicial, int vidaMax)
-        : Criatura(nombre, "Humano", vidaInicial, vidaMax) {}
-
-    void atacar(Criatura& objetivo) override {
-        if (!puedeAtacar(objetivo)) return;
-        std::cout << nombre << " golpea con una horquilla a " << objetivo.getNombre() << ":\n  ";
-        objetivo.recibirDanio(6);
-    }
+    int calcularDanioBase() const override;
+    string getGrito() const override;
+    string getDescripcion() const override;
+    void habilidadEspecial(Criatura& objetivo) override;
 };
 
-class Elfo : public Criatura {
+class PersonaNormal : public Humanoide {
 public:
-    using Criatura::atacar;
+    PersonaNormal();
+    PersonaNormal(string nombre);
+    PersonaNormal(string nombre, int vidaInicial, int vidaMax);
 
-  
-    Elfo()
-        : Criatura("Legolas el Elfo", "Elfo", 120, 120) {}
-
- 
-    Elfo(const std::string& nombre)
-        : Criatura(nombre, "Elfo", 120, 120) {}
-
-
-    Elfo(const std::string& nombre, int vidaInicial, int vidaMax)
-        : Criatura(nombre, "Elfo", vidaInicial, vidaMax) {}
-
-    void atacar(Criatura& objetivo) override {
-        if (!puedeAtacar(objetivo)) return;
-        std::cout << nombre << " dispara una flecha a " << objetivo.getNombre() << ":\n  ";
-        objetivo.recibirDanio(12);
-    }
+    int calcularDanioBase() const override;
+    string getGrito() const override;
+    string getDescripcion() const override;
+    void habilidadEspecial(Criatura& objetivo) override;
 };
 
-class Dragon : public Criatura {
+class Elfo : public Humanoide {
 public:
-    using Criatura::atacar;
+    Elfo();
+    Elfo(string nombre);
+    Elfo(string nombre, int vidaInicial, int vidaMax);
 
-
-    Dragon()
-        : Criatura("Smaug", "Dragón", 300, 300) {}
-
-   
-    Dragon(const std::string& nombre)
-        : Criatura(nombre, "Dragón", 300, 300) {}
-
-    
-    Dragon(const std::string& nombre, int vidaInicial, int vidaMax)
-        : Criatura(nombre, "Dragón", vidaInicial, vidaMax) {}
-
-    void atacar(Criatura& objetivo) override {
-        if (!puedeAtacar(objetivo)) return;
-        std::cout << nombre << " desgarra con sus garras a " << objetivo.getNombre() << ":\n  ";
-        objetivo.recibirDanio(18);
-    }
+    int calcularDanioBase() const override;
+    string getGrito() const override;
+    string getDescripcion() const override;
+    int calcularResistencia(const string& tipoDanio) const override;
+    void descansar(int turnos) override;
+    void habilidadEspecial(Criatura& objetivo) override;
 };
 
+class Dragon : public BestiaMagica, public IVolador {
+private:
+    bool volando;
 
+protected:
+    void mostrarExtra() const override;
 
-int leerEntero(const std::string& mensaje, int minimo, int maximo);
+public:
+    Dragon();
+    Dragon(string nombre);
+    Dragon(string nombre, int vidaInicial, int vidaMax);
 
-Criatura* crearJugador(int opcion);
-Criatura* crearEnemigo(int opcion);
+    void despegar() override;
+    void aterrizar() override;
+    bool estaVolando() const override { return volando; }
 
-void demostracion();   
-void jugar();                                -----y aqui esta lo que no  dijo  el jorgue de jugar 
+    int calcularDanioBase() const override;
+    string getGrito() const override;
+    string getDescripcion() const override;
+    int calcularResistencia(const string& tipoDanio) const override;
+    void habilidadEspecial(Criatura& objetivo) override;
+};
+
+class Chispitas : public BestiaMagica {
+public:
+    Chispitas();
+    Chispitas(string nombre);
+    Chispitas(string nombre, int vidaInicial, int vidaMax);
+
+    int calcularDanioBase() const override;
+    string getGrito() const override;
+    string getDescripcion() const override;
+    int calcularResistencia(const string& tipoDanio) const override;
+    void habilidadEspecial(Criatura& objetivo) override;
+};
+
+unique_ptr<Criatura> crearCriatura(int opcion, const string& nombre);
+
+class Equipo {
+private:
+    string nombre;
+    vector<unique_ptr<Criatura> > miembros;
+
+public:
+    Equipo(const string& nombre);
+
+    void agregar(unique_ptr<Criatura> c);
+
+    const string& getNombre() const { return nombre; }
+    size_t tamano() const { return miembros.size(); }
+    Criatura* obtener(size_t i) { return miembros[i].get(); }
+
+    int vivos() const;
+    bool hayVivos() const { return vivos() > 0; }
+    Criatura* aleatorioVivo();
+    void mostrar() const;
+};
+
+class Batalla {
+private:
+    Equipo& equipoA;
+    Equipo& equipoB;
+
+    void turno(Equipo& atacantes, Equipo& defensores);
+
+public:
+    Batalla(Equipo& a, Equipo& b);
+    void ejecutar();
+};
 
 #endif
