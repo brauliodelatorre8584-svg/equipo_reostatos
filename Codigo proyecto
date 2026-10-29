@@ -1,7 +1,15 @@
-#include "criaturas.h"
 #include <iostream>
+#include <string>
+#include <vector>
+#include <memory>
+#include <algorithm>
 #include <limits>
 #include <cstdlib>
+#include <ctime>
+#ifdef _WIN32
+#include <windows.h>
+#endif
+using namespace std;
 
 int aleatorio(int minimo, int maximo) {
     return minimo + rand() % (maximo - minimo + 1);
@@ -26,372 +34,418 @@ void separador(const string& titulo) {
     cout << "\n=== " << titulo << " ===\n";
 }
 
+class IVolador {
+public:
+    virtual ~IVolador() {}
+    virtual void despegar() = 0;
+    virtual void aterrizar() = 0;
+    virtual bool estaVolando() const = 0;
+};
+
+class Criatura {
+protected:
+    string nombre;
+    string tipo;
+    int vida;
+    int vidaMaxima;
+
+    static int totalCriaturas;
+
+    bool puedeAtacar(const Criatura& objetivo) const {
+        if (!estaVivo()) {
+            cout << nombre << " esta derrotado y no puede atacar.\n";
+            return false;
+        }
+        if (!objetivo.estaVivo()) {
+            cout << objetivo.getNombre() << " ya esta derrotado.\n";
+            return false;
+        }
+        return true;
+    }
+
+    virtual void mostrarExtra() const {}
+
+public:
+    Criatura()
+        : nombre("Anonimo"), tipo("Desconocido"), vida(100), vidaMaxima(100) {
+        totalCriaturas++;
+    }
+
+    Criatura(const string& nombre, const string& tipo, int vidaInicial, int vidaMax)
+        : nombre(nombre), tipo(tipo), vida(0), vidaMaxima(vidaMax) {
+        setVida(vidaInicial);
+        totalCriaturas++;
+    }
+
+    virtual ~Criatura() { totalCriaturas--; }
+
+    virtual int calcularDanioBase() const = 0;
+    virtual string getTipoDanio() const = 0;
+    virtual void habilidadEspecial(Criatura& objetivo) = 0;
+    virtual string getGrito() const = 0;
+    virtual string getDescripcion() const = 0;
+
+    virtual int calcularResistencia(const string& tipoDanio) const {
+        (void)tipoDanio;
+        return 0;
+    }
+
+    virtual void descansar(int turnos) {
+        int recuperado = turnos * 20;
+        setVida(vida + recuperado);
+        cout << nombre << " descansa durante " << turnos << " turnos y recupera "
+             << recuperado << " HP.\n";
+    }
+
+    static int getTotalCriaturas() { return totalCriaturas; }
+
+    void setVida(int v) {
+        if (v < 0) v = 0;
+        if (v > vidaMaxima) v = vidaMaxima;
+        vida = v;
+    }
+
+    int getVida() const { return vida; }
+    int getVidaMaxima() const { return vidaMaxima; }
+    string getNombre() const { return nombre; }
+    string getTipo() const { return tipo; }
+    bool estaVivo() const { return vida > 0; }
+
+    void recibirDanio(int puntos) {
+        recibirDanio(puntos, "Fisico");
+    }
+
+    void recibirDanio(int puntos, const string& tipoDanio) {
+        if (puntos < 0) return;
+        if (!estaVivo()) {
+            cout << nombre << " ya esta derrotado.\n";
+            return;
+        }
+        int resistencia = calcularResistencia(tipoDanio);
+        if (resistencia > 90) resistencia = 90;
+        int real = puntos - (puntos * resistencia / 100);
+        setVida(vida - real);
+
+        cout << nombre << " recibe " << real << " de daño " << tipoDanio;
+        if (resistencia > 0) cout << " (resiste " << resistencia << "%)";
+        if (resistencia < 0) cout << " (es VULNERABLE!)";
+        cout << ".\n";
+        if (!estaVivo()) cout << nombre << " ha sido derrotado!\n";
+    }
+
+    void mostrar() const {
+        cout << "[" << tipo << "] " << nombre << " -> Vida: " << vida << "/" << vidaMaxima << "\n";
+    }
+
+    void mostrar(const char* titulo) const {
+        mostrar(string(titulo));
+    }
+
+    void mostrar(string titulo) const {
+        cout << "--- " << titulo << " ---\n";
+        cout << "[" << tipo << "] " << nombre << " | HP: " << vida << "/" << vidaMaxima << "\n";
+    }
+
+    void mostrar(bool detallado) const {
+        if (detallado) {
+            cout << "====================================\n";
+            cout << " FICHA DE CRIATURA\n";
+            cout << " Nombre:      " << nombre << "\n";
+            cout << " Tipo:        " << tipo << "\n";
+            cout << " Vida actual: " << vida << " HP\n";
+            cout << " Vida maxima: " << vidaMaxima << " HP\n";
+            cout << " Estado:      " << (vida > 0 ? "Vivo y peleando" : "Derrotado") << "\n";
+            cout << " Daño base:   " << calcularDanioBase() << " (" << getTipoDanio() << ")\n";
+            cout << " Descripcion: " << getDescripcion() << "\n";
+            mostrarExtra();
+            cout << "====================================\n";
+        } else {
+            mostrar();
+        }
+    }
+
+    void atacar(Criatura& objetivo) {
+        if (!puedeAtacar(objetivo)) return;
+        cout << nombre << " ataca a " << objetivo.getNombre() << ":\n  ";
+        objetivo.recibirDanio(calcularDanioBase(), getTipoDanio());
+    }
+
+    void atacar(Criatura& objetivo, int potencia, const string& tipoDanio) {
+        if (!puedeAtacar(objetivo)) return;
+        cout << nombre << " usa un ATAQUE ELEMENTAL contra " << objetivo.getNombre() << ":\n  ";
+        objetivo.recibirDanio(potencia, tipoDanio);
+    }
+
+    void usarHabilidad(Criatura& objetivo) {
+        if (!puedeAtacar(objetivo)) return;
+        habilidadEspecial(objetivo);
+    }
+
+    void curar() {
+        vida = vidaMaxima;
+        cout << nombre << " se curó completamente al 100% (" << vidaMaxima << " HP).\n";
+    }
+
+    void curar(int puntos) {
+        setVida(vida + puntos);
+        cout << nombre << " se cura " << puntos << " HP.\n";
+    }
+};
+
 int Criatura::totalCriaturas = 0;
 
-bool Criatura::puedeAtacar(const Criatura& objetivo) const {
-    if (!estaVivo()) {
-        cout << nombre << " esta derrotado y no puede atacar.\n";
-        return false;
+class Humanoide : public Criatura {
+protected:
+    int armadura;
+
+    void mostrarExtra() const override {
+        cout << " Armadura:    " << armadura << "%\n";
     }
-    if (!objetivo.estaVivo()) {
-        cout << objetivo.getNombre() << " ya esta derrotado.\n";
-        return false;
+
+public:
+    Humanoide(const string& nombre, const string& tipo, int vidaInicial, int vidaMax, int armadura)
+        : Criatura(nombre, tipo, vidaInicial, vidaMax), armadura(armadura) {}
+
+    string getTipoDanio() const override { return "Fisico"; }
+
+    int calcularResistencia(const string& tipoDanio) const override {
+        if (tipoDanio == "Fisico") return armadura;
+        return 0;
     }
-    return true;
-}
 
-Criatura::Criatura()
-    : nombre("Anonimo"), tipo("Desconocido"), vida(100), vidaMaxima(100) {
-    totalCriaturas++;
-}
+    int getArmadura() const { return armadura; }
+};
 
-Criatura::Criatura(const string& nombre, const string& tipo, int vidaInicial, int vidaMax)
-    : nombre(nombre), tipo(tipo), vida(0), vidaMaxima(vidaMax) {
-    setVida(vidaInicial);
-    totalCriaturas++;
-}
+class BestiaMagica : public Criatura {
+protected:
+    string elemento;
 
-Criatura::~Criatura() {
-    totalCriaturas--;
-}
-
-int Criatura::calcularResistencia(const string& tipoDanio) const {
-    (void)tipoDanio;
-    return 0;
-}
-
-void Criatura::descansar(int turnos) {
-    int recuperado = turnos * 20;
-    setVida(vida + recuperado);
-    cout << nombre << " descansa durante " << turnos << " turnos y recupera "
-         << recuperado << " HP.\n";
-}
-
-void Criatura::setVida(int v) {
-    if (v < 0) v = 0;
-    if (v > vidaMaxima) v = vidaMaxima;
-    vida = v;
-}
-
-void Criatura::recibirDanio(int puntos) {
-    recibirDanio(puntos, "Fisico");
-}
-
-void Criatura::recibirDanio(int puntos, const string& tipoDanio) {
-    if (puntos < 0) return;
-    if (!estaVivo()) {
-        cout << nombre << " ya esta derrotado.\n";
-        return;
+    void mostrarExtra() const override {
+        cout << " Elemento:    " << elemento << "\n";
     }
-    int resistencia = calcularResistencia(tipoDanio);
-    if (resistencia > 90) resistencia = 90;
-    int real = puntos - (puntos * resistencia / 100);
-    setVida(vida - real);
 
-    cout << nombre << " recibe " << real << " de daño " << tipoDanio;
-    if (resistencia > 0) cout << " (resiste " << resistencia << "%)";
-    if (resistencia < 0) cout << " (es VULNERABLE!)";
-    cout << ".\n";
-    if (!estaVivo()) cout << nombre << " ha sido derrotado!\n";
-}
+public:
+    BestiaMagica(const string& nombre, const string& tipo, int vidaInicial, int vidaMax,
+                 const string& elemento)
+        : Criatura(nombre, tipo, vidaInicial, vidaMax), elemento(elemento) {}
 
-void Criatura::mostrar() const {
-    cout << "[" << tipo << "] " << nombre << " -> Vida: " << vida << "/" << vidaMaxima << "\n";
-}
+    string getTipoDanio() const override { return elemento; }
+    string getElemento() const { return elemento; }
+};
 
-void Criatura::mostrar(const char* titulo) const {
-    mostrar(string(titulo));
-}
+class Goblin : public Humanoide {
+public:
+    Goblin()
+        : Humanoide("Goblin Escurridizo", "Goblin", 50, 50, 5) {}
 
-void Criatura::mostrar(string titulo) const {
-    cout << "--- " << titulo << " ---\n";
-    cout << "[" << tipo << "] " << nombre << " | HP: " << vida << "/" << vidaMaxima << "\n";
-}
+    Goblin(string nombre)
+        : Humanoide(nombre, "Goblin", 50, 50, 5) {}
 
-void Criatura::mostrar(bool detallado) const {
-    if (detallado) {
-        cout << "====================================\n";
-        cout << " FICHA DE CRIATURA\n";
-        cout << " Nombre:      " << nombre << "\n";
-        cout << " Tipo:        " << tipo << "\n";
-        cout << " Vida actual: " << vida << " HP\n";
-        cout << " Vida maxima: " << vidaMaxima << " HP\n";
-        cout << " Estado:      " << (vida > 0 ? "Vivo y peleando" : "Derrotado") << "\n";
-        cout << " Daño base:   " << calcularDanioBase() << " (" << getTipoDanio() << ")\n";
-        cout << " Descripcion: " << getDescripcion() << "\n";
-        mostrarExtra();
-        cout << "====================================\n";
-    } else {
-        mostrar();
+    Goblin(string nombre, int vidaInicial, int vidaMax)
+        : Humanoide(nombre, "Goblin", vidaInicial, vidaMax, 5) {}
+
+    int calcularDanioBase() const override { return aleatorio(6, 10); }
+
+    string getGrito() const override { return "¡Iiiik! ¡Dame tus monedas!"; }
+
+    string getDescripcion() const override {
+        return "Pequeño, rapido y tramposo. Ataca cuando menos lo esperas.";
     }
-}
 
-void Criatura::atacar(Criatura& objetivo) {
-    if (!puedeAtacar(objetivo)) return;
-    cout << nombre << " ataca a " << objetivo.getNombre() << ":\n  ";
-    objetivo.recibirDanio(calcularDanioBase(), getTipoDanio());
-}
-
-void Criatura::atacar(Criatura& objetivo, int potencia, const string& tipoDanio) {
-    if (!puedeAtacar(objetivo)) return;
-    cout << nombre << " usa un ATAQUE ELEMENTAL contra " << objetivo.getNombre() << ":\n  ";
-    objetivo.recibirDanio(potencia, tipoDanio);
-}
-
-void Criatura::usarHabilidad(Criatura& objetivo) {
-    if (!puedeAtacar(objetivo)) return;
-    habilidadEspecial(objetivo);
-}
-
-void Criatura::curar() {
-    vida = vidaMaxima;
-    cout << nombre << " se curó completamente al 100% (" << vidaMaxima << " HP).\n";
-}
-
-void Criatura::curar(int puntos) {
-    setVida(vida + puntos);
-    cout << nombre << " se cura " << puntos << " HP.\n";
-}
-
-Humanoide::Humanoide(const string& nombre, const string& tipo, int vidaInicial, int vidaMax, int armadura)
-    : Criatura(nombre, tipo, vidaInicial, vidaMax), armadura(armadura) {}
-
-void Humanoide::mostrarExtra() const {
-    cout << " Armadura:    " << armadura << "%\n";
-}
-
-string Humanoide::getTipoDanio() const {
-    return "Fisico";
-}
-
-int Humanoide::calcularResistencia(const string& tipoDanio) const {
-    if (tipoDanio == "Fisico") return armadura;
-    return 0;
-}
-
-BestiaMagica::BestiaMagica(const string& nombre, const string& tipo, int vidaInicial, int vidaMax,
-                           const string& elemento)
-    : Criatura(nombre, tipo, vidaInicial, vidaMax), elemento(elemento) {}
-
-void BestiaMagica::mostrarExtra() const {
-    cout << " Elemento:    " << elemento << "\n";
-}
-
-string BestiaMagica::getTipoDanio() const {
-    return elemento;
-}
-
-Goblin::Goblin()
-    : Humanoide("Goblin Escurridizo", "Goblin", 50, 50, 5) {}
-
-Goblin::Goblin(string nombre)
-    : Humanoide(nombre, "Goblin", 50, 50, 5) {}
-
-Goblin::Goblin(string nombre, int vidaInicial, int vidaMax)
-    : Humanoide(nombre, "Goblin", vidaInicial, vidaMax, 5) {}
-
-int Goblin::calcularDanioBase() const {
-    return aleatorio(6, 10);
-}
-
-string Goblin::getGrito() const {
-    return "¡Iiiik! ¡Dame tus monedas!";
-}
-
-string Goblin::getDescripcion() const {
-    return "Pequeño, rapido y tramposo. Ataca cuando menos lo esperas.";
-}
-
-void Goblin::habilidadEspecial(Criatura& objetivo) {
-    cout << nombre << " usa PUÑALADA TRAICIONERA contra " << objetivo.getNombre() << ":\n  ";
-    int danio = 12;
-    if (objetivo.getVida() < objetivo.getVidaMaxima() / 2) {
-        cout << "¡El objetivo esta herido, el daño se duplica!\n  ";
-        danio *= 2;
+    void habilidadEspecial(Criatura& objetivo) override {
+        cout << nombre << " usa PUÑALADA TRAICIONERA contra " << objetivo.getNombre() << ":\n  ";
+        int danio = 12;
+        if (objetivo.getVida() < objetivo.getVidaMaxima() / 2) {
+            cout << "¡El objetivo esta herido, el daño se duplica!\n  ";
+            danio *= 2;
+        }
+        objetivo.recibirDanio(danio, "Fisico");
     }
-    objetivo.recibirDanio(danio, "Fisico");
-}
+};
 
-Enano::Enano()
-    : Humanoide("Gimli el Enano", "Enano", 150, 150, 25) {}
+class Enano : public Humanoide {
+public:
+    Enano()
+        : Humanoide("Gimli el Enano", "Enano", 150, 150, 25) {}
 
-Enano::Enano(string nombre)
-    : Humanoide(nombre, "Enano", 150, 150, 25) {}
+    Enano(string nombre)
+        : Humanoide(nombre, "Enano", 150, 150, 25) {}
 
-Enano::Enano(string nombre, int vidaInicial, int vidaMax)
-    : Humanoide(nombre, "Enano", vidaInicial, vidaMax, 25) {}
+    Enano(string nombre, int vidaInicial, int vidaMax)
+        : Humanoide(nombre, "Enano", vidaInicial, vidaMax, 25) {}
 
-int Enano::calcularDanioBase() const {
-    return aleatorio(14, 20);
-}
+    int calcularDanioBase() const override { return aleatorio(14, 20); }
 
-string Enano::getGrito() const {
-    return "¡Baruk Khazad! ¡Khazad ai-menu!";
-}
+    string getGrito() const override { return "¡Baruk Khazad! ¡Khazad ai-menu!"; }
 
-string Enano::getDescripcion() const {
-    return "Resistente guerrero con hacha y armadura pesada.";
-}
-
-void Enano::habilidadEspecial(Criatura& objetivo) {
-    cout << nombre << " lanza un GOLPE DE HACHA GIRATORIO contra " << objetivo.getNombre() << ":\n  ";
-    objetivo.recibirDanio(30, "Fisico");
-    cout << "  (el esfuerzo le cuesta 5 HP a " << nombre << ")\n";
-    setVida(vida - 5);
-}
-
-PersonaNormal::PersonaNormal()
-    : Humanoide("Aldeano Juan", "Humano", 80, 80, 0) {}
-
-PersonaNormal::PersonaNormal(string nombre)
-    : Humanoide(nombre, "Humano", 80, 80, 0) {}
-
-PersonaNormal::PersonaNormal(string nombre, int vidaInicial, int vidaMax)
-    : Humanoide(nombre, "Humano", vidaInicial, vidaMax, 0) {}
-
-int PersonaNormal::calcularDanioBase() const {
-    return aleatorio(5, 9);
-}
-
-string PersonaNormal::getGrito() const {
-    return "¡Ayuda! ¡No quiero pelear!";
-}
-
-string PersonaNormal::getDescripcion() const {
-    return "Un ciudadano comun con una horquilla y mucho miedo.";
-}
-
-void PersonaNormal::habilidadEspecial(Criatura& objetivo) {
-    cout << nombre << " hace un GOLPE DESESPERADO con la horquilla:\n  ";
-    objetivo.recibirDanio(aleatorio(5, 25), "Fisico");
-}
-
-Elfo::Elfo()
-    : Humanoide("Legolas el Elfo", "Elfo", 120, 120, 10) {}
-
-Elfo::Elfo(string nombre)
-    : Humanoide(nombre, "Elfo", 120, 120, 10) {}
-
-Elfo::Elfo(string nombre, int vidaInicial, int vidaMax)
-    : Humanoide(nombre, "Elfo", vidaInicial, vidaMax, 10) {}
-
-int Elfo::calcularDanioBase() const {
-    return aleatorio(13, 18);
-}
-
-string Elfo::getGrito() const {
-    return "¡Namárië! ¡Que las flechas vuelen!";
-}
-
-string Elfo::getDescripcion() const {
-    return "Arquero agil con afinidad natural a la magia del bosque.";
-}
-
-int Elfo::calcularResistencia(const string& tipoDanio) const {
-    if (tipoDanio == "Magico") return 30;
-    return Humanoide::calcularResistencia(tipoDanio);
-}
-
-void Elfo::descansar(int turnos) {
-    int recuperado = turnos * 30;
-    setVida(vida + recuperado);
-    cout << nombre << " medita bajo los arboles " << turnos << " turnos y recupera "
-         << recuperado << " HP.\n";
-}
-
-void Elfo::habilidadEspecial(Criatura& objetivo) {
-    cout << nombre << " dispara una LLUVIA DE FLECHAS (3 disparos) contra "
-         << objetivo.getNombre() << ":\n";
-    for (int i = 1; i <= 3; i++) {
-        cout << "  Flecha " << i << ": ";
-        objetivo.recibirDanio(9, "Fisico");
-        if (!objetivo.estaVivo()) break;
+    string getDescripcion() const override {
+        return "Resistente guerrero con hacha y armadura pesada.";
     }
-}
 
-Dragon::Dragon()
-    : BestiaMagica("Smaug", "Dragón", 300, 300, "Fuego"), volando(false) {}
+    void habilidadEspecial(Criatura& objetivo) override {
+        cout << nombre << " lanza un GOLPE DE HACHA GIRATORIO contra " << objetivo.getNombre() << ":\n  ";
+        objetivo.recibirDanio(30, "Fisico");
+        cout << "  (el esfuerzo le cuesta 5 HP a " << nombre << ")\n";
+        setVida(vida - 5);
+    }
+};
 
-Dragon::Dragon(string nombre)
-    : BestiaMagica(nombre, "Dragón", 300, 300, "Fuego"), volando(false) {}
+class PersonaNormal : public Humanoide {
+public:
+    PersonaNormal()
+        : Humanoide("Aldeano Juan", "Humano", 80, 80, 0) {}
 
-Dragon::Dragon(string nombre, int vidaInicial, int vidaMax)
-    : BestiaMagica(nombre, "Dragón", vidaInicial, vidaMax, "Fuego"), volando(false) {}
+    PersonaNormal(string nombre)
+        : Humanoide(nombre, "Humano", 80, 80, 0) {}
 
-void Dragon::mostrarExtra() const {
-    BestiaMagica::mostrarExtra();
-    cout << " Volando:     " << (volando ? "Si" : "No") << "\n";
-}
+    PersonaNormal(string nombre, int vidaInicial, int vidaMax)
+        : Humanoide(nombre, "Humano", vidaInicial, vidaMax, 0) {}
 
-void Dragon::despegar() {
-    volando = true;
-    cout << nombre << " bate sus alas y se eleva por los cielos.\n";
-}
+    int calcularDanioBase() const override { return aleatorio(5, 9); }
 
-void Dragon::aterrizar() {
-    volando = false;
-    cout << nombre << " aterriza con un temblor.\n";
-}
+    string getGrito() const override { return "¡Ayuda! ¡No quiero pelear!"; }
 
-int Dragon::calcularDanioBase() const {
-    int base = aleatorio(35, 45);
-    if (volando) base += 10;
-    return base;
-}
+    string getDescripcion() const override {
+        return "Un ciudadano comun con una horquilla y mucho miedo.";
+    }
 
-string Dragon::getGrito() const {
-    return "¡ROOOAAAARRRR!";
-}
+    void habilidadEspecial(Criatura& objetivo) override {
+        cout << nombre << " hace un GOLPE DESESPERADO con la horquilla:\n  ";
+        objetivo.recibirDanio(aleatorio(5, 25), "Fisico");
+    }
+};
 
-string Dragon::getDescripcion() const {
-    return "Bestia ancestral que escupe fuego y acumula tesoros.";
-}
+class Elfo : public Humanoide {
+public:
+    Elfo()
+        : Humanoide("Legolas el Elfo", "Elfo", 120, 120, 10) {}
 
-int Dragon::calcularResistencia(const string& tipoDanio) const {
-    if (tipoDanio == "Fuego") return 80;
-    if (tipoDanio == "Fisico") return 20;
-    if (tipoDanio == "Hielo") return -50;
-    return 0;
-}
+    Elfo(string nombre)
+        : Humanoide(nombre, "Elfo", 120, 120, 10) {}
 
-void Dragon::habilidadEspecial(Criatura& objetivo) {
-    if (!volando) despegar();
-    cout << nombre << " desata su ALIENTO DE FUEGO sobre " << objetivo.getNombre() << ":\n  ";
-    objetivo.recibirDanio(60, "Fuego");
-}
+    Elfo(string nombre, int vidaInicial, int vidaMax)
+        : Humanoide(nombre, "Elfo", vidaInicial, vidaMax, 10) {}
 
-Chispitas::Chispitas()
-    : BestiaMagica("El temible chispitas", "Chispitas", 200, 150, "Electrico") {}
+    int calcularDanioBase() const override { return aleatorio(13, 18); }
 
-Chispitas::Chispitas(string nombre)
-    : BestiaMagica(nombre, "Chispitas", 200, 150, "Electrico") {}
+    string getGrito() const override { return "¡Namárië! ¡Que las flechas vuelen!"; }
 
-Chispitas::Chispitas(string nombre, int vidaInicial, int vidaMax)
-    : BestiaMagica(nombre, "Chispitas", vidaInicial, vidaMax, "Electrico") {}
+    string getDescripcion() const override {
+        return "Arquero agil con afinidad natural a la magia del bosque.";
+    }
 
-int Chispitas::calcularDanioBase() const {
-    return aleatorio(20, 30);
-}
+    int calcularResistencia(const string& tipoDanio) const override {
+        if (tipoDanio == "Magico") return 30;
+        return Humanoide::calcularResistencia(tipoDanio);
+    }
 
-string Chispitas::getGrito() const {
-    return "¡Bzzzt! ¡Chispas por todos lados!";
-}
+    void descansar(int turnos) override {
+        int recuperado = turnos * 30;
+        setVida(vida + recuperado);
+        cout << nombre << " medita bajo los arboles " << turnos << " turnos y recupera "
+             << recuperado << " HP.\n";
+    }
 
-string Chispitas::getDescripcion() const {
-    return "Un ser eléctrico e impredecible, temido en toda la region.";
-}
+    void habilidadEspecial(Criatura& objetivo) override {
+        cout << nombre << " dispara una LLUVIA DE FLECHAS (3 disparos) contra "
+             << objetivo.getNombre() << ":\n";
+        for (int i = 1; i <= 3; i++) {
+            cout << "  Flecha " << i << ": ";
+            objetivo.recibirDanio(9, "Fisico");
+            if (!objetivo.estaVivo()) break;
+        }
+    }
+};
 
-int Chispitas::calcularResistencia(const string& tipoDanio) const {
-    if (tipoDanio == "Electrico") return 70;
-    if (tipoDanio == "Agua") return -50;
-    return 0;
-}
+class Dragon : public BestiaMagica, public IVolador {
+private:
+    bool volando;
 
-void Chispitas::habilidadEspecial(Criatura& objetivo) {
-    cout << nombre << " libera una DESCARGA ELECTRICA contra " << objetivo.getNombre() << ":\n  ";
-    objetivo.recibirDanio(35, "Electrico");
-    curar(10);
-}
+protected:
+    void mostrarExtra() const override {
+        BestiaMagica::mostrarExtra();
+        cout << " Volando:     " << (volando ? "Si" : "No") << "\n";
+    }
+
+public:
+    Dragon()
+        : BestiaMagica("Smaug", "Dragón", 300, 300, "Fuego"), volando(false) {}
+
+    Dragon(string nombre)
+        : BestiaMagica(nombre, "Dragón", 300, 300, "Fuego"), volando(false) {}
+
+    Dragon(string nombre, int vidaInicial, int vidaMax)
+        : BestiaMagica(nombre, "Dragón", vidaInicial, vidaMax, "Fuego"), volando(false) {}
+
+    void despegar() override {
+        volando = true;
+        cout << nombre << " bate sus alas y se eleva por los cielos.\n";
+    }
+
+    void aterrizar() override {
+        volando = false;
+        cout << nombre << " aterriza con un temblor.\n";
+    }
+
+    bool estaVolando() const override { return volando; }
+
+    int calcularDanioBase() const override {
+        int base = aleatorio(35, 45);
+        if (volando) base += 10;
+        return base;
+    }
+
+    string getGrito() const override { return "¡ROOOAAAARRRR!"; }
+
+    string getDescripcion() const override {
+        return "Bestia ancestral que escupe fuego y acumula tesoros.";
+    }
+
+    int calcularResistencia(const string& tipoDanio) const override {
+        if (tipoDanio == "Fuego") return 80;
+        if (tipoDanio == "Fisico") return 20;
+        if (tipoDanio == "Hielo") return -50;
+        return 0;
+    }
+
+    void habilidadEspecial(Criatura& objetivo) override {
+        if (!volando) despegar();
+        cout << nombre << " desata su ALIENTO DE FUEGO sobre " << objetivo.getNombre() << ":\n  ";
+        objetivo.recibirDanio(60, "Fuego");
+    }
+};
+
+class Chispitas : public BestiaMagica {
+public:
+    Chispitas()
+        : BestiaMagica("El temible chispitas", "Chispitas", 200, 150, "Electrico") {}
+
+    Chispitas(string nombre)
+        : BestiaMagica(nombre, "Chispitas", 200, 150, "Electrico") {}
+
+    Chispitas(string nombre, int vidaInicial, int vidaMax)
+        : BestiaMagica(nombre, "Chispitas", vidaInicial, vidaMax, "Electrico") {}
+
+    int calcularDanioBase() const override { return aleatorio(20, 30); }
+
+    string getGrito() const override { return "¡Bzzzt! ¡Chispas por todos lados!"; }
+
+    string getDescripcion() const override {
+        return "Un ser eléctrico e impredecible, temido en toda la region.";
+    }
+
+    int calcularResistencia(const string& tipoDanio) const override {
+        if (tipoDanio == "Electrico") return 70;
+        if (tipoDanio == "Agua") return -50;
+        return 0;
+    }
+
+    void habilidadEspecial(Criatura& objetivo) override {
+        cout << nombre << " libera una DESCARGA ELECTRICA contra " << objetivo.getNombre() << ":\n  ";
+        objetivo.recibirDanio(35, "Electrico");
+        curar(10);
+    }
+};
 
 unique_ptr<Criatura> crearCriatura(int opcion, const string& nombre) {
     switch (opcion) {
@@ -404,66 +458,263 @@ unique_ptr<Criatura> crearCriatura(int opcion, const string& nombre) {
     }
 }
 
-Equipo::Equipo(const string& nombre) : nombre(nombre) {}
+class Equipo {
+private:
+    string nombre;
+    vector<unique_ptr<Criatura> > miembros;
 
-void Equipo::agregar(unique_ptr<Criatura> c) {
-    miembros.push_back(move(c));
+public:
+    Equipo(const string& nombre) : nombre(nombre) {}
+
+    void agregar(unique_ptr<Criatura> c) { miembros.push_back(move(c)); }
+
+    const string& getNombre() const { return nombre; }
+    size_t tamano() const { return miembros.size(); }
+    Criatura* obtener(size_t i) { return miembros[i].get(); }
+
+    int vivos() const {
+        int n = 0;
+        for (size_t i = 0; i < miembros.size(); i++)
+            if (miembros[i]->estaVivo()) n++;
+        return n;
+    }
+
+    bool hayVivos() const { return vivos() > 0; }
+
+    Criatura* aleatorioVivo() {
+        vector<Criatura*> candidatos;
+        for (size_t i = 0; i < miembros.size(); i++)
+            if (miembros[i]->estaVivo()) candidatos.push_back(miembros[i].get());
+        if (candidatos.empty()) return 0;
+        return candidatos[aleatorio(0, (int)candidatos.size() - 1)];
+    }
+
+    void mostrar() const {
+        cout << "Equipo " << nombre << " (" << vivos() << "/" << miembros.size() << " vivos)\n";
+        for (size_t i = 0; i < miembros.size(); i++) {
+            cout << "  ";
+            miembros[i]->mostrar();
+        }
+    }
+};
+
+class Batalla {
+private:
+    Equipo& equipoA;
+    Equipo& equipoB;
+
+    void turno(Equipo& atacantes, Equipo& defensores) {
+        for (size_t i = 0; i < atacantes.tamano(); i++) {
+            Criatura* c = atacantes.obtener(i);
+            if (!c->estaVivo()) continue;
+
+            Criatura* objetivo = defensores.aleatorioVivo();
+            if (objetivo == 0) return;
+
+            cout << "\n" << c->getNombre() << " grita: " << c->getGrito() << "\n";
+            if (aleatorio(1, 100) <= 30) c->usarHabilidad(*objetivo);
+            else                         c->atacar(*objetivo);
+        }
+    }
+
+public:
+    Batalla(Equipo& a, Equipo& b) : equipoA(a), equipoB(b) {}
+
+    void ejecutar() {
+        int ronda = 1;
+        while (equipoA.hayVivos() && equipoB.hayVivos() && ronda <= 50) {
+            cout << "\n############ RONDA " << ronda << " ############";
+            turno(equipoA, equipoB);
+            if (equipoB.hayVivos()) turno(equipoB, equipoA);
+            ronda++;
+        }
+        cout << "\n############ RESULTADO ############\n";
+        equipoA.mostrar();
+        equipoB.mostrar();
+        if (equipoA.hayVivos() && !equipoB.hayVivos())
+            cout << ">>> GANA EL EQUIPO " << equipoA.getNombre() << "!\n";
+        else if (equipoB.hayVivos() && !equipoA.hayVivos())
+            cout << ">>> GANA EL EQUIPO " << equipoB.getNombre() << "!\n";
+        else
+            cout << ">>> EMPATE: ambos equipos quedaron en pie.\n";
+    }
+};
+
+void demoConstructores() {
+    separador("INSTANCIACIÓN USANDO CONSTRUCTORES POR DEFECTO");
+    Goblin goblinDefecto;
+    Enano enanoDefecto;
+    PersonaNormal personaDefecto;
+
+    goblinDefecto.mostrar();
+    enanoDefecto.mostrar();
+    personaDefecto.mostrar();
+
+    separador("INSTANCIACIÓN USANDO CONSTRUCTORES SOBRECARGADOS");
+    Elfo elfoCustom("Elrond");
+    Dragon dragonJefe("Alduin el Devorador", 500, 500);
+    Goblin goblinLider("Jefe Raktar", 90, 90);
+
+    elfoCustom.mostrar();
+    dragonJefe.mostrar("BOSS DE ZONA");
+    goblinLider.mostrar(true);
+    dragonJefe.mostrar(true);
+
+    cout << "\nCriaturas existentes ahora mismo: " << Criatura::getTotalCriaturas() << "\n";
 }
 
-int Equipo::vivos() const {
-    int n = 0;
-    for (size_t i = 0; i < miembros.size(); i++)
-        if (miembros[i]->estaVivo()) n++;
-    return n;
-}
+void demoPolimorfismo() {
+    separador("POLIMORFISMO: UN SOLO VECTOR, MUCHOS TIPOS");
 
-Criatura* Equipo::aleatorioVivo() {
-    vector<Criatura*> candidatos;
-    for (size_t i = 0; i < miembros.size(); i++)
-        if (miembros[i]->estaVivo()) candidatos.push_back(miembros[i].get());
-    if (candidatos.empty()) return 0;
-    return candidatos[aleatorio(0, (int)candidatos.size() - 1)];
-}
+    Goblin goblin("Krag");
+    Enano enano("Thorin");
+    PersonaNormal aldeano("Pedro");
+    Elfo elfo("Arwen");
+    Chispitas chispitas;
+    Dragon dragon("Ignis");
 
-void Equipo::mostrar() const {
-    cout << "Equipo " << nombre << " (" << vivos() << "/" << miembros.size() << " vivos)\n";
-    for (size_t i = 0; i < miembros.size(); i++) {
-        cout << "  ";
-        miembros[i]->mostrar();
+    vector<Criatura*> criaturas;
+    criaturas.push_back(&goblin);
+    criaturas.push_back(&enano);
+    criaturas.push_back(&aldeano);
+    criaturas.push_back(&elfo);
+    criaturas.push_back(&chispitas);
+    criaturas.push_back(&dragon);
+
+    cout << "\n-- Cada criatura se presenta (getGrito / getDescripcion son abstractos) --\n";
+    for (size_t i = 0; i < criaturas.size(); i++) {
+        cout << criaturas[i]->getNombre() << ": " << criaturas[i]->getGrito() << "\n";
+        cout << "   " << criaturas[i]->getDescripcion() << "\n";
+    }
+
+    cout << "\n-- Resistencias distintas ante el mismo ataque de 50 de Fuego --\n";
+    for (size_t i = 0; i < criaturas.size(); i++) {
+        criaturas[i]->recibirDanio(50, "Fuego");
+    }
+
+    cout << "\n-- Resistencias distintas ante 40 de daño Magico --\n";
+    elfo.curar();
+    aldeano.curar();
+    elfo.recibirDanio(40, "Magico");
+    aldeano.recibirDanio(40, "Magico");
+
+    cout << "\n-- Habilidades especiales sobre el aldeano (cada una es distinta) --\n";
+    aldeano.curar();
+    for (size_t i = 0; i < criaturas.size(); i++) {
+        if (criaturas[i] == &aldeano) continue;
+        aldeano.curar();
+        criaturas[i]->usarHabilidad(aldeano);
+    }
+
+    cout << "\n-- Descansar: Criatura::descansar vs Elfo::descansar --\n";
+    goblin.setVida(10);
+    elfo.setVida(10);
+    goblin.descansar(2);
+    elfo.descansar(2);
+
+    cout << "\n-- dynamic_cast: ¿quien puede volar? --\n";
+    for (size_t i = 0; i < criaturas.size(); i++) {
+        IVolador* volador = dynamic_cast<IVolador*>(criaturas[i]);
+        if (volador != 0) {
+            cout << criaturas[i]->getNombre() << " implementa IVolador.\n";
+            volador->despegar();
+            criaturas[i]->mostrar(true);
+            volador->aterrizar();
+        } else {
+            Humanoide* h = dynamic_cast<Humanoide*>(criaturas[i]);
+            if (h != 0)
+                cout << criaturas[i]->getNombre() << " es Humanoide (armadura " << h->getArmadura() << "%).\n";
+            else
+                cout << criaturas[i]->getNombre() << " es una Bestia Magica.\n";
+        }
     }
 }
 
-Batalla::Batalla(Equipo& a, Equipo& b) : equipoA(a), equipoB(b) {}
+void demoBatallaEquipos() {
+    separador("BATALLA DE EQUIPOS");
 
-void Batalla::turno(Equipo& atacantes, Equipo& defensores) {
-    for (size_t i = 0; i < atacantes.tamano(); i++) {
-        Criatura* c = atacantes.obtener(i);
-        if (!c->estaVivo()) continue;
+    Equipo heroes("HEROES");
+    heroes.agregar(unique_ptr<Criatura>(new Elfo("Legolas")));
+    heroes.agregar(unique_ptr<Criatura>(new Enano("Gimli")));
+    heroes.agregar(unique_ptr<Criatura>(new PersonaNormal("Sam")));
 
-        Criatura* objetivo = defensores.aleatorioVivo();
-        if (objetivo == 0) return;
+    Equipo monstruos("MONSTRUOS");
+    monstruos.agregar(unique_ptr<Criatura>(new Dragon("Smaug", 200, 200)));
+    monstruos.agregar(unique_ptr<Criatura>(new Chispitas("Chispitas Jr.")));
+    monstruos.agregar(unique_ptr<Criatura>(new Goblin("Snaga")));
 
-        cout << "\n" << c->getNombre() << " grita: " << c->getGrito() << "\n";
-        if (aleatorio(1, 100) <= 30) c->usarHabilidad(*objetivo);
-        else                         c->atacar(*objetivo);
-    }
+    heroes.mostrar();
+    monstruos.mostrar();
+
+    Batalla batalla(heroes, monstruos);
+    batalla.ejecutar();
 }
 
-void Batalla::ejecutar() {
-    int ronda = 1;
-    while (equipoA.hayVivos() && equipoB.hayVivos() && ronda <= 50) {
-        cout << "\n############ RONDA " << ronda << " ############";
-        turno(equipoA, equipoB);
-        if (equipoB.hayVivos()) turno(equipoB, equipoA);
-        ronda++;
+void duelo() {
+    separador("DUELO INTERACTIVO");
+    cout << "1) Goblin  2) Enano  3) Humano  4) Elfo  5) Chispitas  6) Dragon\n";
+    int eleccion = leerEntero("Elige tu criatura (1-6): ", 1, 6);
+    unique_ptr<Criatura> jugador = crearCriatura(eleccion, "Jugador");
+    unique_ptr<Criatura> enemigo = crearCriatura(aleatorio(1, 6), "Enemigo");
+
+    cout << "\n¡Comienza el duelo!\n";
+    jugador->mostrar(true);
+    enemigo->mostrar(true);
+
+    int turnos = 0;
+    while (jugador->estaVivo() && enemigo->estaVivo() && turnos < 100) {
+        turnos++;
+        cout << "\n--- Turno " << turnos << " ---\n";
+        jugador->mostrar();
+        enemigo->mostrar();
+        cout << "1) Atacar  2) Habilidad especial  3) Curarse 20 HP  4) Descansar\n";
+        int accion = leerEntero("Que haces? ", 1, 4);
+
+        if (cin.eof()) { cout << "\nEntrada terminada.\n"; break; }
+
+        switch (accion) {
+            case 1: jugador->atacar(*enemigo); break;
+            case 2: jugador->usarHabilidad(*enemigo); break;
+            case 3: jugador->curar(20); break;
+            default: jugador->descansar(1); break;
+        }
+
+        if (!enemigo->estaVivo()) break;
+
+        cout << "\nTurno del enemigo (" << enemigo->getTipo() << "): " << enemigo->getGrito() << "\n";
+        if (aleatorio(1, 100) <= 35) enemigo->usarHabilidad(*jugador);
+        else                         enemigo->atacar(*jugador);
     }
-    cout << "\n############ RESULTADO ############\n";
-    equipoA.mostrar();
-    equipoB.mostrar();
-    if (equipoA.hayVivos() && !equipoB.hayVivos())
-        cout << ">>> GANA EL EQUIPO " << equipoA.getNombre() << "!\n";
-    else if (equipoB.hayVivos() && !equipoA.hayVivos())
-        cout << ">>> GANA EL EQUIPO " << equipoB.getNombre() << "!\n";
-    else
-        cout << ">>> EMPATE: ambos equipos quedaron en pie.\n";
+
+    if (jugador->estaVivo() && !enemigo->estaVivo()) cout << "\n¡GANASTE EL DUELO!\n";
+    else if (!jugador->estaVivo())                   cout << "\nHas sido derrotado...\n";
+}
+
+int main() {
+#ifdef _WIN32
+    SetConsoleOutputCP(CP_UTF8);
+#endif
+    srand((unsigned)time(0));
+
+    int opcion;
+    do {
+        cout << "\n########## MENU PRINCIPAL ##########\n";
+        cout << "1) Constructores y clases abstractas\n";
+        cout << "2) Polimorfismo con Criatura*\n";
+        cout << "3) Batalla de equipos\n";
+        cout << "4) Duelo interactivo\n";
+        cout << "0) Salir\n";
+        opcion = leerEntero("Opcion: ", 0, 4);
+
+        switch (opcion) {
+            case 1: demoConstructores(); break;
+            case 2: demoPolimorfismo(); break;
+            case 3: demoBatallaEquipos(); break;
+            case 4: duelo(); break;
+            default: break;
+        }
+    } while (opcion != 0);
+
+    cout << "\nHasta la proxima!\n";
+    return 0;
 }
