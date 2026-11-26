@@ -1,3 +1,11 @@
+compilar
+g++ -std=c++11 -Wall -Wextra -pedantic -o juego CODIGO_PRINCIPAL_POO.cpp
+jugar
+./juego            # Linux / macOS
+juego.exe          # Windows
+./juego 42         # opcional: semilla fija para repetir la misma partida
+
+
 git add CODIGO_PRINCIPAL_POO.cpp README.md .gitignore evidencia_pruebas.txt
 git commit -m "Agrega guardar/cargar, inventario y combate de equipo"
 git push
