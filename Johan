@@ -1,3 +1,7 @@
+git add CODIGO_PRINCIPAL_POO.cpp README.md .gitignore evidencia_pruebas.txt
+git commit -m "Agrega guardar/cargar, inventario y combate de equipo"
+git push
+
 #include <iostream>
 #include <string>
 #include <vector>
