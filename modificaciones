@@ -1,0 +1,246 @@
+//Persistencia
+//Estas son las modificaciones que se anadieron a el codigo 
+
+//Funciones auxiliares
+const char* ARCHIVO_PARTIDA = "partida.sav";
+const char* VERSION_ARCHIVO = "POO_SAVE_V1";
+
+Criatura* nuevaCriatura(int tipo, const string& nombre, int vida, int vidaMax) {
+    switch (tipo) {
+        case 1: return new Goblin(nombre, vida, vidaMax);
+        case 2: return new Enano(nombre, vida, vidaMax);
+        case 3: return new PersonaNormal(nombre, vida, vidaMax);
+        case 4: return new Elfo(nombre, vida, vidaMax);
+        case 5: return new Chispitas(nombre, vida, vidaMax);
+        case 6: return new Dragon(nombre, vida, vidaMax);
+        default: return 0;
+    }
+}
+
+int codigoTipo(const Criatura* c) {
+    if (dynamic_cast<const Goblin*>(c))        return 1;
+    if (dynamic_cast<const Enano*>(c))         return 2;
+    if (dynamic_cast<const PersonaNormal*>(c)) return 3;
+    if (dynamic_cast<const Elfo*>(c))          return 4;
+    if (dynamic_cast<const Chispitas*>(c))     return 5;
+    if (dynamic_cast<const Dragon*>(c))        return 6;
+    return 0;
+}
+
+string limpiarCampo(string s) {
+    for (size_t i = 0; i < s.size(); i++)
+        if (s[i] == ';' || s[i] == '\n' || s[i] == '\r') s[i] = ' ';
+    return s;
+}
+
+vector<string> partir(const string& s, char sep) {
+    vector<string> r;
+    stringstream ss(s);
+    string campo;
+    while (getline(ss, campo, sep)) r.push_back(campo);
+    if (!s.empty() && s[s.size() - 1] == sep) r.push_back("");
+    return r;
+}
+
+int aEntero(const string& texto, const string& campo) {
+    try {
+        size_t pos = 0;
+        int v = stoi(texto, &pos);
+        if (pos != texto.size()) throw runtime_error("");
+        return v;
+    } catch (const exception&) {
+        throw runtime_error("El campo '" + campo + "' no es un numero valido (\"" + texto + "\").");
+    }
+}
+
+string siguienteLinea(ifstream& f, const string& esperado) {
+    string linea;
+    if (!getline(f, linea))
+        throw runtime_error("El archivo esta incompleto (falta: " + esperado + ").");
+    if (!linea.empty() && linea[linea.size() - 1] == '\r') linea.erase(linea.size() - 1);
+    return linea;
+}
+
+int leerContador(ifstream& f, const string& etiqueta, int minimo, int maximo) {
+    vector<string> c = partir(siguienteLinea(f, etiqueta), ';');
+    if (c.size() != 2 || c[0] != etiqueta)
+        throw runtime_error("Se esperaba una linea '" + etiqueta + ";N'.");
+    int n = aEntero(c[1], etiqueta);
+    if (n < minimo || n > maximo)
+        throw runtime_error("Valor fuera de rango en '" + etiqueta + "': " + c[1] + ".");
+    return n;
+}
+
+void liberar(vector<Criatura*>& v) {
+    for (size_t i = 0; i < v.size(); i++) delete v[i];
+    v.clear();
+}
+
+
+//Guardar
+bool guardarPartida(const Partida& p, string& error) {
+    const string tmp = string(ARCHIVO_PARTIDA) + ".tmp";
+    {
+        ofstream f(tmp.c_str());
+        if (!f.is_open()) {
+            error = "No se pudo crear el archivo (revisa los permisos de la carpeta).";
+            return false;
+        }
+        f << VERSION_ARCHIVO << "\n";
+        f << "COMBATES;" << p.combatesGanados << "\n";
+        f << "HEROES;" << p.heroes.tamano() << "\n";
+        for (size_t i = 0; i < p.heroes.tamano(); i++) {
+            const Criatura* c = p.heroes.obtener(i);
+            int cod = codigoTipo(c);
+            if (cod == 0) {
+                f.close();
+                std::remove(tmp.c_str());
+                error = "Hay una criatura de tipo desconocido; no se puede guardar.";
+                return false;
+            }
+            f << cod << ";" << limpiarCampo(c->getNombre()) << ";"
+              << c->getVida() << ";" << c->getVidaMaxima() << "\n";
+        }
+        f << "ITEMS;" << p.inventario.cantidad() << "\n";
+        for (size_t i = 0; i < p.inventario.cantidad(); i++) {
+            const Pocion* po = p.inventario.ver(i);
+            f << limpiarCampo(po->getNombre()) << ";" << po->getCuracion() << "\n";
+        }
+        f << "FIN\n";
+        f.flush();
+        if (!f) {
+            f.close();
+            std::remove(tmp.c_str());
+            error = "Fallo la escritura (¿disco lleno?).";
+            return false;
+        }
+    }   // aqui se cierra el archivo
+
+    std::remove(ARCHIVO_PARTIDA);   // en Windows rename() no sobrescribe
+    if (std::rename(tmp.c_str(), ARCHIVO_PARTIDA) != 0) {
+        error = "No se pudo reemplazar '" + string(ARCHIVO_PARTIDA) + "'.";
+        return false;
+    }
+    return true;
+}
+
+//Cargar
+bool cargarPartida(Partida& p, string& error) {
+    ifstream f(ARCHIVO_PARTIDA);
+    if (!f.is_open()) {
+        error = string("No existe el archivo '") + ARCHIVO_PARTIDA + "'. Primero guarda una partida.";
+        return false;
+    }
+
+    vector<Criatura*> nuevos;
+    vector<string> nombresItems;
+    vector<int> curaciones;
+    int combates = 0;
+
+    try {
+        if (siguienteLinea(f, "encabezado") != VERSION_ARCHIVO)
+            throw runtime_error("Formato no reconocido: el archivo esta danado o es de otra version.");
+
+        combates = leerContador(f, "COMBATES", 0, 1000000);
+        int nHeroes = leerContador(f, "HEROES", 1, 6);
+
+        bool alguienVivo = false;
+        for (int i = 0; i < nHeroes; i++) {
+            vector<string> c = partir(siguienteLinea(f, "heroe"), ';');
+            if (c.size() != 4)
+                throw runtime_error("Linea de heroe mal formada (se esperaban 4 campos).");
+            int tipo    = aEntero(c[0], "tipo");
+            int vida    = aEntero(c[2], "vida");
+            int vidaMax = aEntero(c[3], "vidaMax");
+            if (tipo < 1 || tipo > 6)             throw runtime_error("Tipo de criatura invalido: " + c[0] + ".");
+            if (c[1].empty() || c[1].size() > 30) throw runtime_error("Nombre de heroe vacio o demasiado largo.");
+            if (vidaMax < 1 || vidaMax > 9999)    throw runtime_error("Vida maxima fuera de rango: " + c[3] + ".");
+            if (vida < 0 || vida > vidaMax)       throw runtime_error("Vida fuera de rango para " + c[1] + ": " + c[2] + ".");
+            if (vida > 0) alguienVivo = true;
+
+            Criatura* h = nuevaCriatura(tipo, c[1], vida, vidaMax);
+            try { nuevos.push_back(h); } catch (...) { delete h; throw; }
+        }
+        if (!alguienVivo) throw runtime_error("La partida guardada no tiene heroes vivos.");
+
+        int nItems = leerContador(f, "ITEMS", 0, Inventario::CAPACIDAD);
+        for (int i = 0; i < nItems; i++) {
+            vector<string> c = partir(siguienteLinea(f, "pocion"), ';');
+            if (c.size() != 2) throw runtime_error("Linea de pocion mal formada (se esperaban 2 campos).");
+            int cur = aEntero(c[1], "curacion");
+            if (c[0].empty() || c[0].size() > 30) throw runtime_error("Nombre de pocion vacio o demasiado largo.");
+            if (cur < 1 || cur > 999) throw runtime_error("Curacion fuera de rango: " + c[1] + ".");
+            nombresItems.push_back(c[0]);
+            curaciones.push_back(cur);
+        }
+
+        if (siguienteLinea(f, "FIN") != "FIN")
+            throw runtime_error("El archivo no termina correctamente (incompleto o danado).");
+    } catch (const exception& e) {
+        liberar(nuevos);          // nada se queda en memoria
+        error = e.what();
+        return false;             // la partida actual NO se modifico
+    }
+
+    // Todo es valido: ahora si se borra lo anterior y se reconstruye.
+    p.heroes.limpiar();
+    p.inventario.limpiar();
+    for (size_t i = 0; i < nuevos.size(); i++) p.heroes.agregar(nuevos[i]);
+    nuevos.clear();
+    for (size_t i = 0; i < nombresItems.size(); i++) p.inventario.agregar(nombresItems[i], curaciones[i]);
+    p.combatesGanados = combates;
+    p.sinGuardar = false;
+    return true;
+}
+
+//Opciones del menu
+void menuGuardar(Partida& p) {
+    string error;
+    if (guardarPartida(p, error)) {
+        cout << "\n[OK] Partida guardada en '" << ARCHIVO_PARTIDA << "' ("
+             << p.heroes.tamano() << " heroes, " << p.inventario.cantidad() << " pociones, "
+             << p.combatesGanados << " combates ganados).\n";
+        p.sinGuardar = false;
+    } else {
+        cout << "\n[ERROR] No se pudo guardar: " << error << "\n";
+    }
+}
+
+void menuCargar(Partida& p) {
+    if (p.sinGuardar) {
+        cout << "\nTienes cambios sin guardar; se perderan si cargas.\n1) Cargar de todos modos  2) Cancelar\n";
+        int r = leerEntero("Que haces? ", 1, 2);
+        if (cin.eof() || r == 2) { cout << "Carga cancelada.\n"; return; }
+    }
+    string error;
+    if (cargarPartida(p, error)) {
+        cout << "\n[OK] Partida cargada desde '" << ARCHIVO_PARTIDA << "' ("
+             << p.heroes.tamano() << " heroes, " << p.inventario.cantidad() << " pociones, "
+             << p.combatesGanados << " combates ganados).\n";
+    } else {
+        cout << "\n[ERROR] No se pudo cargar: " << error << "\n"
+             << "Tu partida actual no se modifico.\n";
+    }
+}
+
+
+//Main
+cout << "8) Guardar partida\n";
+cout << "9) Cargar partida\n";
+cout << "0) Salir\n";
+opcion = leerEntero("Opcion: ", 0, 9);
+
+switch (opcion) {
+    // ... casos 1 a 7 ...
+    case 8: menuGuardar(partida); break;
+    case 9: menuCargar(partida); break;
+    case 0:
+        if (partida.sinGuardar) {
+            cout << "\nHay cambios sin guardar.\n1) Guardar y salir  2) Salir sin guardar  3) Volver al menu\n";
+            int r = leerEntero("Que haces? ", 1, 3);
+            if (cin.eof()) break;
+            if (r == 1) { menuGuardar(partida); if (partida.sinGuardar) opcion = -1; }
+            else if (r == 3) opcion = -1;
+        }
+        break;
+}
